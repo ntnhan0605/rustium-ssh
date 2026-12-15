@@ -1,0 +1,375 @@
+{
+  "name": "rustium-ssh",
+  "displayName": "Rustium SSH",
+  "description": "Open remote folders over SSH without a remote server: each folder is a named, color-coded environment with its own terminals. Uses your system OpenSSH and ~/.ssh/config.",
+  "version": "0.3.0",
+  "publisher": "ntnhan0605",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "ssh",
+    "sftp",
+    "remote",
+    "terminal",
+    "multi-root"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onFileSystem:sshfs",
+    "onTerminalProfile:rustiumSsh.terminal",
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "virtualWorkspaces": true,
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "rustiumSsh",
+          "title": "SSH",
+          "icon": "media/ssh.svg"
+        }
+      ]
+    },
+    "views": {
+      "rustiumSsh": [
+        {
+          "id": "rustiumSsh.hosts",
+          "name": "Hosts"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "rustiumSsh.hosts",
+        "contents": "No hosts found in ~/.ssh/config.\n[Connect to Host...](command:rustiumSsh.connect)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "rustiumSsh.connect",
+        "title": "Connect to Host...",
+        "category": "SSH",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "rustiumSsh.openInNewWindow",
+        "title": "Open Folder in New Window",
+        "category": "SSH",
+        "icon": "$(empty-window)"
+      },
+      {
+        "command": "rustiumSsh.openInCurrentWindow",
+        "title": "Open Folder in Current Window",
+        "category": "SSH",
+        "icon": "$(window)"
+      },
+      {
+        "command": "rustiumSsh.addToWorkspace",
+        "title": "Add Folder to Workspace",
+        "category": "SSH",
+        "icon": "$(add)"
+      },
+      {
+        "command": "rustiumSsh.openTerminal",
+        "title": "Open SSH Terminal",
+        "category": "SSH",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "rustiumSsh.authenticate",
+        "title": "Log In (password / passphrase / 2FA)",
+        "category": "SSH",
+        "icon": "$(key)"
+      },
+      {
+        "command": "rustiumSsh.disconnect",
+        "title": "Disconnect",
+        "category": "SSH",
+        "icon": "$(debug-disconnect)"
+      },
+      {
+        "command": "rustiumSsh.search",
+        "title": "Search Text in Remote Folder (grep)",
+        "category": "SSH",
+        "icon": "$(search)"
+      },
+      {
+        "command": "rustiumSsh.refresh",
+        "title": "Refresh Remote Files (clear cache)",
+        "category": "SSH",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "rustiumSsh.refreshHosts",
+        "title": "Refresh Hosts",
+        "category": "SSH",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "rustiumSsh.editConfig",
+        "title": "Open SSH Config File",
+        "category": "SSH",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "rustiumSsh.addFolder",
+        "title": "Add Remote Folder...",
+        "category": "SSH",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "rustiumSsh.renameEnvironment",
+        "title": "Rename Environment",
+        "category": "SSH",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "rustiumSsh.changeColor",
+        "title": "Change Environment Color",
+        "category": "SSH",
+        "icon": "$(symbol-color)"
+      },
+      {
+        "command": "rustiumSsh.removeFolder",
+        "title": "Remove from List",
+        "category": "SSH",
+        "icon": "$(close)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "rustiumSsh.refresh",
+          "when": "view == workbench.explorer.fileView && rustiumSsh.hasRemote",
+          "group": "navigation@99"
+        },
+        {
+          "command": "rustiumSsh.connect",
+          "when": "view == rustiumSsh.hosts",
+          "group": "navigation@1"
+        },
+        {
+          "command": "rustiumSsh.refreshHosts",
+          "when": "view == rustiumSsh.hosts",
+          "group": "navigation@2"
+        },
+        {
+          "command": "rustiumSsh.editConfig",
+          "when": "view == rustiumSsh.hosts",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "rustiumSsh.addFolder",
+          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "group": "inline@0"
+        },
+        {
+          "command": "rustiumSsh.openInNewWindow",
+          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "group": "inline@1"
+        },
+        {
+          "command": "rustiumSsh.openTerminal",
+          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "group": "inline@2"
+        },
+        {
+          "command": "rustiumSsh.openInNewWindow",
+          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "group": "1_open@1"
+        },
+        {
+          "command": "rustiumSsh.openInCurrentWindow",
+          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "group": "1_open@2"
+        },
+        {
+          "command": "rustiumSsh.addToWorkspace",
+          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "group": "1_open@3"
+        },
+        {
+          "command": "rustiumSsh.openTerminal",
+          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "group": "2_term@1"
+        },
+        {
+          "command": "rustiumSsh.authenticate",
+          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "group": "3_conn@1"
+        },
+        {
+          "command": "rustiumSsh.disconnect",
+          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "group": "3_conn@2"
+        },
+        {
+          "command": "rustiumSsh.addFolder",
+          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "group": "1_open@0"
+        },
+        {
+          "command": "rustiumSsh.openTerminal",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "inline@1"
+        },
+        {
+          "command": "rustiumSsh.addToWorkspace",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "inline@2"
+        },
+        {
+          "command": "rustiumSsh.openInNewWindow",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "inline@3"
+        },
+        {
+          "command": "rustiumSsh.openTerminal",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "1_open@1"
+        },
+        {
+          "command": "rustiumSsh.addToWorkspace",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "1_open@2"
+        },
+        {
+          "command": "rustiumSsh.openInNewWindow",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "1_open@3"
+        },
+        {
+          "command": "rustiumSsh.openInCurrentWindow",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "1_open@4"
+        },
+        {
+          "command": "rustiumSsh.renameEnvironment",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "2_env@1"
+        },
+        {
+          "command": "rustiumSsh.changeColor",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "2_env@2"
+        },
+        {
+          "command": "rustiumSsh.removeFolder",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "2_env@3"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "rustiumSsh.openTerminal",
+          "when": "resourceScheme == sshfs",
+          "group": "navigation@50"
+        },
+        {
+          "command": "rustiumSsh.search",
+          "when": "resourceScheme == sshfs && explorerResourceIsFolder",
+          "group": "4_search@50"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "rustiumSsh.openInNewWindow",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.openInCurrentWindow",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.addToWorkspace",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.renameEnvironment",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.changeColor",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.removeFolder",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Rustium SSH",
+      "properties": {
+        "rustiumSsh.sshPath": {
+          "type": "string",
+          "default": "ssh",
+          "description": "Path to the OpenSSH client binary."
+        },
+        "rustiumSsh.configFile": {
+          "type": "string",
+          "default": "~/.ssh/config",
+          "description": "SSH config file used to list hosts."
+        },
+        "rustiumSsh.controlPersist": {
+          "type": "string",
+          "default": "30m",
+          "description": "How long the shared SSH connection (ControlMaster) stays open after the last use."
+        },
+        "rustiumSsh.connectTimeout": {
+          "type": "number",
+          "default": 15,
+          "description": "Connection timeout in seconds."
+        },
+        "rustiumSsh.cacheTtl": {
+          "type": "number",
+          "default": 10,
+          "minimum": 0,
+          "description": "Seconds to cache file info and directory listings. Changes made from outside the editor show up after this time or after 'SSH: Refresh Remote Files'. 0 disables the cache."
+        },
+        "rustiumSsh.persistentShell": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keep a few shells open on each host so every file operation costs one network round trip. Turn off if the remote has no base64/mktemp."
+        },
+        "rustiumSsh.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra arguments passed to every ssh invocation (e.g. [\"-o\", \"Compression=yes\"])."
+        }
+      }
+    },
+    "terminal": {
+      "profiles": [
+        {
+          "id": "rustiumSsh.terminal",
+          "title": "SSH (environment)",
+          "icon": "remote-explorer"
+        }
+      ]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ntnhan0605/rustium-ssh"
+  },
+  "bugs": {
+    "url": "https://github.com/ntnhan0605/rustium-ssh/issues"
+  }
+}

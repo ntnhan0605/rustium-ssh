@@ -1,0 +1,30 @@
+// Usage: node test/env.test.js   (no SSH needed: environments, colors, terminal naming)
+const Module = require('module'); const mock = require('./mock-vscode');
+const orig = Module._resolveFilename; Module._resolveFilename = function (r, ...a) { return r === 'vscode' ? require.resolve('./mock-vscode') : orig.call(this, r, ...a); };
+const ext = require('../extension'); const t = ext._test;
+let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
+const state = { d: { lastPaths: { box: '/srv/old' } }, get(k, def) { return this.d[k] ?? def; }, async update(k, v) { this.d[k] = JSON.parse(JSON.stringify(v)); } };
+const U = (a, p) => mock.Uri.from({ scheme: 'sshfs', authority: a, path: p });
+(async () => {
+  const f = new t.Folders(state); t.setFolders(f);
+  ok(f.list('box')[0].path === '/srv/old', 'migrates 0.2 lastPaths');
+  const prod = await f.remember('box', '/srv/app', 'prod');
+  const stg = await f.remember('box', '/srv/app-staging', 'staging');
+  const api = await f.remember('other', '/home/u/api', 'api');
+  ok(new Set([f.list('box')[0].color, prod.color, stg.color, api.color]).size === 4, 'each folder gets a different color');
+  ok((await f.remember('box', '/srv/app')).name === 'prod', 're-adding keeps the name');
+  ok(t.envFor(U('box', '/srv/app/src/x.js')).label === 'prod', 'file maps to its environment');
+  ok(t.envFor(U('box', '/srv/app-staging/a')).label === 'staging', '/srv/app does not swallow /srv/app-staging');
+  ok(t.envFor(U('box', '/tmp')).label === 'tmp', 'unknown path falls back to basename');
+  const o1 = t.terminalOptions('box', '/srv/app/src').options;
+  ok(o1.name === 'prod · box', 'terminal named after env: ' + o1.name);
+  ok(o1.color.id === 'terminal.ansi' + prod.color[0].toUpperCase() + prod.color.slice(1), 'terminal colored by env');
+  ok(/RUSTIUM_ENV='prod'/.test(o1.shellArgs.at(-1)) && /cd '\/srv\/app\/src'/.test(o1.shellArgs.at(-1)), 'remote cmd exports env + cd');
+  mock.window.terminals.push({ name: 'prod · box' });
+  ok(t.terminalOptions('box', '/srv/app').options.name === 'prod · box #2', 'second terminal numbered');
+  ok(t.terminalOptions('box').options.name === 'SSH: box', 'host-only terminal');
+  await f.update('box', '/srv/app', { name: 'production', color: 'red' });
+  ok(t.envFor(U('box', '/srv/app')).label === 'production' && t.envFor(U('box', '/srv/app')).color === 'red', 'rename / recolor');
+  await f.remove('box', '/srv/app'); ok(!f.get('box', '/srv/app'), 'remove');
+  console.log(fail ? 'FAILED' : 'ALL OK'); process.exit(fail ? 1 : 0);
+})();
