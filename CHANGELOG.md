@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.1
+- sshfs mounts: longer attribute/dir caches (stat 30 s, dir/link 60 s, 100k entries) and SSH compression. Override with `rustiumSsh.sshfsOptions`.
+
+## 0.4.0
+- **Folders are mounted locally with sshfs** (FUSE-T on macOS) and opened as normal `file://` folders.
+  VSRustium only opens local folders, so this is what makes *Connect in New/Current Window* and
+  *Add to Workspace* work there. Explorer, Search, git and file watching now work on remote folders.
+  Mounts reuse the shared ControlMaster (one login per host), are remounted when a window opens
+  after a reboot, and are unmounted on *Disconnect*. `rustiumSsh.mountMode` = `auto` | `mount` | `virtual`.
+- Remote Explorer layout as in VS Code: an **SSH** group (⚙ config, **+** new host) → hosts → recent folders,
+  inline *Connect in Current Window* (→) / *Connect in New Window*, *Remove from Recent List*.
+  Connected hosts get a green icon.
+- **Add New SSH Host...**: type `ssh user@host -p 2222 -i key -J jump` and a `Host` block is written to the config.
+- Remote indicator at the left of the status bar (`$(remote) SSH: host`) with the remote menu.
+- *Close Remote Connection*, *Show Log*, *Settings*, *Connect Current Window to Host...*.
+- Syntax highlighting for `~/.ssh/config`.
+- **Git (SSH)** source control: git runs on the host over the shared ssh connection, not through the
+  mount (git status on a ~350-file repo: >150 s through the mount, ~200 ms over ssh). Staged / Changes /
+  Merge groups, diffs against index and HEAD, gutter change markers, stage / unstage / discard, commit
+  (smart commit, amend), pull / push / fetch / sync / publish, checkout and create branch, branch and
+  ahead/behind in the status bar, M/A/D/U letters in the Explorer. Mounted folders are added to
+  `git.ignoredRepositories` so the built-in Git leaves them alone.
+
 ## 0.3.0
 - **Several folders per host, each one an environment.** A folder gets a name (e.g. `prod`, `staging`)
   and a color when it is first opened, and is kept under its host in the **SSH** view.

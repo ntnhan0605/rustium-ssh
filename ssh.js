@@ -480,4 +480,92 @@ function parseReaddir(buf) {
 	return out;
 }
 
-module.exports = { E, SshError, Channel, parseReaddir, q, run, control, sshArgs, parseAuthority, scripts, listHosts, expandHome };
+// ---------- "Add New SSH Host..." ----------
+
+/** Splits a command line like a POSIX shell would (quotes and backslashes). */
+function splitArgs(s) {
+	const out = [];
+	let cur = '', inArg = false, quote = null;
+	for (let i = 0; i < s.length; i++) {
+		const ch = s[i];
+		if (quote) {
+			if (ch === quote) { quote = null; } else if (ch === '\\' && quote === '"' && i + 1 < s.length) { cur += s[++i]; } else { cur += ch; }
+		} else if (ch === '"' || ch === "'") { quote = ch; inArg = true; }
+		else if (ch === '\\' && i + 1 < s.length) { cur += s[++i]; inArg = true; }
+		else if (/\s/.test(ch)) { if (inArg) { out.push(cur); cur = ''; inArg = false; } }
+		else { cur += ch; inArg = true; }
+	}
+	if (inArg) { out.push(cur); }
+	return out;
+}
+
+const SSH_OPT_KEYS = {
+	'-p': 'Port', '-i': 'IdentityFile', '-J': 'ProxyJump', '-l': 'User', '-F': null,
+	'-L': 'LocalForward', '-R': 'RemoteForward', '-D': 'DynamicForward', '-b': 'BindAddress', '-c': 'Ciphers', '-m': 'MACs',
+};
+const SSH_FLAG_KEYS = { '-A': ['ForwardAgent', 'yes'], '-X': ['ForwardX11', 'yes'], '-Y': ['ForwardX11Trusted', 'yes'], '-C': ['Compression', 'yes'], '-4': ['AddressFamily', 'inet'], '-6': ['AddressFamily', 'inet6'] };
+
+/**
+ * Parses "ssh [options] [user@]host[:port]" (the "ssh" is optional) into a config entry:
+ * { host, options: [[Key, Value], ...] }. Throws on input it cannot understand.
+ */
+function parseSshCommand(cmd) {
+	const args = splitArgs(String(cmd).trim());
+	if (args[0] === 'ssh' || /\/ssh$/.test(args[0] || '')) { args.shift(); }
+	const options = [];
+	let dest;
+	for (let i = 0; i < args.length; i++) {
+		const a = args[i];
+		if (a === '-o') {
+			const m = /^([^=\s]+)\s*[= ]\s*(.+)$/.exec(args[++i] || '');
+			if (!m) { throw new Error(`Bad -o option: ${args[i] || ''}`); }
+			options.push([m[1], m[2]]);
+		} else if (a in SSH_OPT_KEYS) {
+			const v = args[++i];
+			if (v === undefined) { throw new Error(`${a} needs a value`); }
+			if (SSH_OPT_KEYS[a]) { options.push([SSH_OPT_KEYS[a], v]); }
+		} else if (/^-[pilJ]./.test(a)) { // -p2222, -ikey
+			options.push([SSH_OPT_KEYS[a.slice(0, 2)], a.slice(2)]);
+		} else if (/^-[A-Za-z0-9]+$/.test(a)) {
+			for (const f of a.slice(1)) {
+				const kv = SSH_FLAG_KEYS['-' + f];
+				if (kv) { options.push(kv); }
+			}
+		} else if (!dest) {
+			dest = a;
+		} else {
+			throw new Error('Remote commands are not supported here; enter only the connection part.');
+		}
+	}
+	if (!dest) { throw new Error('No host given.'); }
+	let m = /^ssh:\/\/(?:([^@]+)@)?([^:/]+)(?::(\d+))?\/?$/.exec(dest);
+	let user, host, port;
+	if (m) { [, user, host, port] = m; } else {
+		m = /^(?:(.+)@)?([^@:]+|\[[^\]]+\])(?::(\d+))?$/.exec(dest);
+		if (!m) { throw new Error(`Cannot read host "${dest}".`); }
+		[, user, host, port] = m;
+	}
+	host = host.replace(/^\[|\]$/g, '');
+	const entry = [['HostName', host]];
+	if (user && !options.some(o => o[0] === 'User')) { entry.push(['User', user]); }
+	if (port && !options.some(o => o[0] === 'Port')) { entry.push(['Port', port]); }
+	return { host, options: [...entry, ...options] };
+}
+
+/** Text block to append to an ssh config file. */
+function hostBlock(alias, options) {
+	return `Host ${alias}\n` + options.map(([k, v]) => `  ${k} ${/\s/.test(v) ? `"${v}"` : v}`).join('\n') + '\n';
+}
+
+/** Appends a Host block to `file` (created with 0600 if missing), separated by a blank line. */
+function appendHost(file, alias, options) {
+	file = expandHome(file);
+	fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+	let prev = '';
+	try { prev = fs.readFileSync(file, 'utf8'); } catch { /* new file */ }
+	const sep = !prev ? '' : prev.endsWith('\n\n') ? '' : prev.endsWith('\n') ? '\n' : '\n\n';
+	fs.appendFileSync(file, sep + hostBlock(alias, options), { mode: 0o600 });
+	return file;
+}
+
+module.exports = { E, SshError, Channel, parseReaddir, q, run, control, sshArgs, parseAuthority, scripts, listHosts, expandHome, splitArgs, parseSshCommand, hostBlock, appendHost };

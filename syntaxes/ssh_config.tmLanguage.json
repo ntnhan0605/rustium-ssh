@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "SSH Config",
+  "scopeName": "source.ssh-config",
+  "patterns": [
+    { "include": "#comment" },
+    {
+      "name": "meta.host.ssh-config",
+      "match": "^\\s*(?i:(Host|Match))(\\s*=?\\s*)(.*?)\\s*(#.*)?$",
+      "captures": {
+        "1": { "name": "keyword.control.ssh-config" },
+        "3": { "name": "entity.name.section.ssh-config", "patterns": [ { "include": "#value" } ] },
+        "4": { "name": "comment.line.number-sign.ssh-config" }
+      }
+    },
+    {
+      "name": "meta.include.ssh-config",
+      "match": "^\\s*(?i:(Include))(\\s*=?\\s*)(.*)$",
+      "captures": {
+        "1": { "name": "keyword.control.import.ssh-config" },
+        "3": { "name": "string.unquoted.path.ssh-config" }
+      }
+    },
+    {
+      "name": "meta.option.ssh-config",
+      "begin": "^\\s*([A-Za-z][A-Za-z0-9]*)(?=\\s|=)",
+      "beginCaptures": { "1": { "name": "support.type.property-name.ssh-config" } },
+      "end": "$",
+      "patterns": [ { "include": "#comment" }, { "include": "#value" } ]
+    }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.number-sign.ssh-config",
+      "match": "(^|\\s)#.*$"
+    },
+    "value": {
+      "patterns": [
+        { "name": "string.quoted.double.ssh-config", "match": "\"[^\"]*\"" },
+        { "name": "constant.language.boolean.ssh-config", "match": "(?i)\\b(yes|no|ask|auto|autoask|confirm|none|any|all)\\b" },
+        { "name": "constant.numeric.ssh-config", "match": "\\b\\d+[smhdwSMHDW]?\\b" },
+        { "name": "keyword.operator.wildcard.ssh-config", "match": "[*?!]" },
+        { "name": "variable.other.token.ssh-config", "match": "%[%CdhiLlnprTuk]|\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}" },
+        { "name": "keyword.operator.assignment.ssh-config", "match": "=" }
+      ]
+    }
+  }
+}

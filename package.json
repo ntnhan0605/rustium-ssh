@@ -1,8 +1,8 @@
 {
   "name": "rustium-ssh",
   "displayName": "Rustium SSH",
-  "description": "Open remote folders over SSH without a remote server: each folder is a named, color-coded environment with its own terminals. Uses your system OpenSSH and ~/.ssh/config.",
-  "version": "0.3.0",
+  "description": "Remote Explorer for SSH without a remote server: remote folders are mounted locally with sshfs (FUSE-T) and open as normal folders, each a named, color-coded environment with its own terminals. Uses your system OpenSSH and ~/.ssh/config.",
+  "version": "0.4.1",
   "publisher": "ntnhan0605",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -14,8 +14,10 @@
   ],
   "keywords": [
     "ssh",
-    "sftp",
+    "sshfs",
+    "fuse",
     "remote",
+    "remote explorer",
     "terminal",
     "multi-root"
   ],
@@ -36,7 +38,7 @@
       "activitybar": [
         {
           "id": "rustiumSsh",
-          "title": "SSH",
+          "title": "Remote Explorer",
           "icon": "media/ssh.svg"
         }
       ]
@@ -45,14 +47,14 @@
       "rustiumSsh": [
         {
           "id": "rustiumSsh.hosts",
-          "name": "Hosts"
+          "name": "Remotes (SSH)"
         }
       ]
     },
     "viewsWelcome": [
       {
         "view": "rustiumSsh.hosts",
-        "contents": "No hosts found in ~/.ssh/config.\n[Connect to Host...](command:rustiumSsh.connect)"
+        "contents": "No SSH hosts yet.\n[Add New SSH Host...](command:rustiumSsh.addNewHost)\n[Connect to Host...](command:rustiumSsh.connect)"
       }
     ],
     "commands": [
@@ -64,19 +66,19 @@
       },
       {
         "command": "rustiumSsh.openInNewWindow",
-        "title": "Open Folder in New Window",
+        "title": "Connect in New Window...",
         "category": "SSH",
         "icon": "$(empty-window)"
       },
       {
         "command": "rustiumSsh.openInCurrentWindow",
-        "title": "Open Folder in Current Window",
+        "title": "Connect in Current Window...",
         "category": "SSH",
-        "icon": "$(window)"
+        "icon": "$(arrow-right)"
       },
       {
         "command": "rustiumSsh.addToWorkspace",
-        "title": "Add Folder to Workspace",
+        "title": "Add to Workspace",
         "category": "SSH",
         "icon": "$(add)"
       },
@@ -106,25 +108,25 @@
       },
       {
         "command": "rustiumSsh.refresh",
-        "title": "Refresh Remote Files (clear cache)",
+        "title": "Refresh Remote Files",
         "category": "SSH",
         "icon": "$(refresh)"
       },
       {
         "command": "rustiumSsh.refreshHosts",
-        "title": "Refresh Hosts",
+        "title": "Refresh",
         "category": "SSH",
         "icon": "$(refresh)"
       },
       {
         "command": "rustiumSsh.editConfig",
-        "title": "Open SSH Config File",
+        "title": "Open SSH Configuration File...",
         "category": "SSH",
         "icon": "$(gear)"
       },
       {
         "command": "rustiumSsh.addFolder",
-        "title": "Add Remote Folder...",
+        "title": "Open Remote Folder...",
         "category": "SSH",
         "icon": "$(new-folder)"
       },
@@ -142,9 +144,155 @@
       },
       {
         "command": "rustiumSsh.removeFolder",
-        "title": "Remove from List",
+        "title": "Remove from Recent List",
+        "category": "SSH",
+        "icon": "$(remove)"
+      },
+      {
+        "command": "rustiumSsh.connectCurrentWindow",
+        "title": "Connect Current Window to Host...",
+        "category": "SSH"
+      },
+      {
+        "command": "rustiumSsh.addNewHost",
+        "title": "Add New SSH Host...",
+        "category": "SSH",
+        "icon": "$(plus)"
+      },
+      {
+        "command": "rustiumSsh.showRemoteMenu",
+        "title": "Show Remote Menu",
+        "category": "SSH",
+        "icon": "$(remote)"
+      },
+      {
+        "command": "rustiumSsh.closeRemote",
+        "title": "Close Remote Connection",
         "category": "SSH",
         "icon": "$(close)"
+      },
+      {
+        "command": "rustiumSsh.showLog",
+        "title": "Show Log",
+        "category": "SSH"
+      },
+      {
+        "command": "rustiumSsh.settings",
+        "title": "Settings",
+        "category": "SSH"
+      },
+      {
+        "command": "rustiumSsh.git.commit",
+        "title": "Commit",
+        "category": "Git (SSH)",
+        "icon": "$(check)"
+      },
+      {
+        "command": "rustiumSsh.git.commitAll",
+        "title": "Commit All",
+        "category": "Git (SSH)"
+      },
+      {
+        "command": "rustiumSsh.git.commitAmend",
+        "title": "Commit (Amend)",
+        "category": "Git (SSH)"
+      },
+      {
+        "command": "rustiumSsh.git.refresh",
+        "title": "Refresh",
+        "category": "Git (SSH)",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "rustiumSsh.git.stage",
+        "title": "Stage Changes",
+        "category": "Git (SSH)",
+        "icon": "$(add)"
+      },
+      {
+        "command": "rustiumSsh.git.unstage",
+        "title": "Unstage Changes",
+        "category": "Git (SSH)",
+        "icon": "$(remove)"
+      },
+      {
+        "command": "rustiumSsh.git.discard",
+        "title": "Discard Changes",
+        "category": "Git (SSH)",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "rustiumSsh.git.stageAll",
+        "title": "Stage All Changes",
+        "category": "Git (SSH)",
+        "icon": "$(add)"
+      },
+      {
+        "command": "rustiumSsh.git.unstageAll",
+        "title": "Unstage All Changes",
+        "category": "Git (SSH)",
+        "icon": "$(remove)"
+      },
+      {
+        "command": "rustiumSsh.git.discardAll",
+        "title": "Discard All Changes",
+        "category": "Git (SSH)",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "rustiumSsh.git.openFile",
+        "title": "Open File",
+        "category": "Git (SSH)",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "rustiumSsh.git.openChange",
+        "title": "Open Changes",
+        "category": "Git (SSH)",
+        "icon": "$(compare-changes)"
+      },
+      {
+        "command": "rustiumSsh.git.pull",
+        "title": "Pull",
+        "category": "Git (SSH)"
+      },
+      {
+        "command": "rustiumSsh.git.push",
+        "title": "Push",
+        "category": "Git (SSH)"
+      },
+      {
+        "command": "rustiumSsh.git.fetch",
+        "title": "Fetch",
+        "category": "Git (SSH)"
+      },
+      {
+        "command": "rustiumSsh.git.sync",
+        "title": "Sync",
+        "category": "Git (SSH)",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "rustiumSsh.git.publish",
+        "title": "Publish Branch...",
+        "category": "Git (SSH)",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "rustiumSsh.git.checkout",
+        "title": "Checkout to...",
+        "category": "Git (SSH)"
+      },
+      {
+        "command": "rustiumSsh.git.createBranch",
+        "title": "Create Branch...",
+        "category": "Git (SSH)"
+      },
+      {
+        "command": "rustiumSsh.git.openTerminal",
+        "title": "Open Terminal in Repository",
+        "category": "Git (SSH)",
+        "icon": "$(terminal)"
       }
     ],
     "menus": {
@@ -155,106 +303,106 @@
           "group": "navigation@99"
         },
         {
-          "command": "rustiumSsh.connect",
-          "when": "view == rustiumSsh.hosts",
-          "group": "navigation@1"
-        },
-        {
           "command": "rustiumSsh.refreshHosts",
           "when": "view == rustiumSsh.hosts",
-          "group": "navigation@2"
-        },
-        {
-          "command": "rustiumSsh.editConfig",
-          "when": "view == rustiumSsh.hosts",
-          "group": "navigation@3"
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
         {
-          "command": "rustiumSsh.addFolder",
-          "when": "view == rustiumSsh.hosts && viewItem == host",
-          "group": "inline@0"
-        },
-        {
-          "command": "rustiumSsh.openInNewWindow",
-          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "command": "rustiumSsh.editConfig",
+          "when": "view == rustiumSsh.hosts && viewItem == sshGroup",
           "group": "inline@1"
         },
         {
-          "command": "rustiumSsh.openTerminal",
-          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "command": "rustiumSsh.addNewHost",
+          "when": "view == rustiumSsh.hosts && viewItem == sshGroup",
           "group": "inline@2"
         },
         {
-          "command": "rustiumSsh.openInNewWindow",
-          "when": "view == rustiumSsh.hosts && viewItem == host",
-          "group": "1_open@1"
+          "command": "rustiumSsh.editConfig",
+          "when": "view == rustiumSsh.hosts && viewItem == sshGroup",
+          "group": "navigation@1"
+        },
+        {
+          "command": "rustiumSsh.addNewHost",
+          "when": "view == rustiumSsh.hosts && viewItem == sshGroup",
+          "group": "navigation@2"
         },
         {
           "command": "rustiumSsh.openInCurrentWindow",
-          "when": "view == rustiumSsh.hosts && viewItem == host",
-          "group": "1_open@2"
+          "when": "view == rustiumSsh.hosts && viewItem =~ /^host/",
+          "group": "inline@1"
+        },
+        {
+          "command": "rustiumSsh.openInNewWindow",
+          "when": "view == rustiumSsh.hosts && viewItem =~ /^host/",
+          "group": "inline@2"
+        },
+        {
+          "command": "rustiumSsh.openInCurrentWindow",
+          "when": "view == rustiumSsh.hosts && viewItem =~ /^host/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "rustiumSsh.openInNewWindow",
+          "when": "view == rustiumSsh.hosts && viewItem =~ /^host/",
+          "group": "navigation@2"
         },
         {
           "command": "rustiumSsh.addToWorkspace",
-          "when": "view == rustiumSsh.hosts && viewItem == host",
-          "group": "1_open@3"
+          "when": "view == rustiumSsh.hosts && viewItem =~ /^host/",
+          "group": "navigation@3"
         },
         {
           "command": "rustiumSsh.openTerminal",
-          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "when": "view == rustiumSsh.hosts && viewItem =~ /^host/",
           "group": "2_term@1"
         },
         {
           "command": "rustiumSsh.authenticate",
-          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "when": "view == rustiumSsh.hosts && viewItem =~ /^host/",
           "group": "3_conn@1"
         },
         {
           "command": "rustiumSsh.disconnect",
-          "when": "view == rustiumSsh.hosts && viewItem == host",
+          "when": "view == rustiumSsh.hosts && viewItem == 'host connected'",
           "group": "3_conn@2"
-        },
-        {
-          "command": "rustiumSsh.addFolder",
-          "when": "view == rustiumSsh.hosts && viewItem == host",
-          "group": "1_open@0"
-        },
-        {
-          "command": "rustiumSsh.openTerminal",
-          "when": "view == rustiumSsh.hosts && viewItem == folder",
-          "group": "inline@1"
-        },
-        {
-          "command": "rustiumSsh.addToWorkspace",
-          "when": "view == rustiumSsh.hosts && viewItem == folder",
-          "group": "inline@2"
-        },
-        {
-          "command": "rustiumSsh.openInNewWindow",
-          "when": "view == rustiumSsh.hosts && viewItem == folder",
-          "group": "inline@3"
-        },
-        {
-          "command": "rustiumSsh.openTerminal",
-          "when": "view == rustiumSsh.hosts && viewItem == folder",
-          "group": "1_open@1"
-        },
-        {
-          "command": "rustiumSsh.addToWorkspace",
-          "when": "view == rustiumSsh.hosts && viewItem == folder",
-          "group": "1_open@2"
-        },
-        {
-          "command": "rustiumSsh.openInNewWindow",
-          "when": "view == rustiumSsh.hosts && viewItem == folder",
-          "group": "1_open@3"
         },
         {
           "command": "rustiumSsh.openInCurrentWindow",
           "when": "view == rustiumSsh.hosts && viewItem == folder",
-          "group": "1_open@4"
+          "group": "inline@1"
+        },
+        {
+          "command": "rustiumSsh.openInNewWindow",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "inline@2"
+        },
+        {
+          "command": "rustiumSsh.openInCurrentWindow",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "navigation@1"
+        },
+        {
+          "command": "rustiumSsh.openInNewWindow",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "navigation@2"
+        },
+        {
+          "command": "rustiumSsh.removeFolder",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "navigation@3"
+        },
+        {
+          "command": "rustiumSsh.addToWorkspace",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "1_open@1"
+        },
+        {
+          "command": "rustiumSsh.openTerminal",
+          "when": "view == rustiumSsh.hosts && viewItem == folder",
+          "group": "1_open@2"
         },
         {
           "command": "rustiumSsh.renameEnvironment",
@@ -265,22 +413,17 @@
           "command": "rustiumSsh.changeColor",
           "when": "view == rustiumSsh.hosts && viewItem == folder",
           "group": "2_env@2"
-        },
-        {
-          "command": "rustiumSsh.removeFolder",
-          "when": "view == rustiumSsh.hosts && viewItem == folder",
-          "group": "2_env@3"
         }
       ],
       "explorer/context": [
         {
           "command": "rustiumSsh.openTerminal",
-          "when": "resourceScheme == sshfs",
+          "when": "resourceScheme == sshfs || resourcePath =~ /\\/\\.rustium-ssh\\/mnt\\//",
           "group": "navigation@50"
         },
         {
           "command": "rustiumSsh.search",
-          "when": "resourceScheme == sshfs && explorerResourceIsFolder",
+          "when": "explorerResourceIsFolder && resourceScheme == sshfs || explorerResourceIsFolder && resourcePath =~ /\\/\\.rustium-ssh\\/mnt\\//",
           "group": "4_search@50"
         }
       ],
@@ -308,6 +451,265 @@
         {
           "command": "rustiumSsh.removeFolder",
           "when": "false"
+        },
+        {
+          "command": "rustiumSsh.showRemoteMenu",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.closeRemote",
+          "when": "rustiumSsh.hasRemote"
+        },
+        {
+          "command": "rustiumSsh.git.openChange",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.git.openFile",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.git.stage",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.git.unstage",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.git.discard",
+          "when": "false"
+        },
+        {
+          "command": "rustiumSsh.git.commit",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.commitAll",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.commitAmend",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.refresh",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.stageAll",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.unstageAll",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.discardAll",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.pull",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.push",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.fetch",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.sync",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.publish",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.checkout",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.createBranch",
+          "when": "rustiumSsh.gitRepos"
+        },
+        {
+          "command": "rustiumSsh.git.openTerminal",
+          "when": "rustiumSsh.gitRepos"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "rustiumSsh.git.commit",
+          "when": "scmProvider == rustiumGit",
+          "group": "navigation@1"
+        },
+        {
+          "command": "rustiumSsh.git.refresh",
+          "when": "scmProvider == rustiumGit",
+          "group": "navigation@2"
+        },
+        {
+          "command": "rustiumSsh.git.pull",
+          "when": "scmProvider == rustiumGit",
+          "group": "1_sync@1"
+        },
+        {
+          "command": "rustiumSsh.git.push",
+          "when": "scmProvider == rustiumGit",
+          "group": "1_sync@2"
+        },
+        {
+          "command": "rustiumSsh.git.fetch",
+          "when": "scmProvider == rustiumGit",
+          "group": "1_sync@3"
+        },
+        {
+          "command": "rustiumSsh.git.sync",
+          "when": "scmProvider == rustiumGit",
+          "group": "1_sync@4"
+        },
+        {
+          "command": "rustiumSsh.git.checkout",
+          "when": "scmProvider == rustiumGit",
+          "group": "2_branch@1"
+        },
+        {
+          "command": "rustiumSsh.git.createBranch",
+          "when": "scmProvider == rustiumGit",
+          "group": "2_branch@2"
+        },
+        {
+          "command": "rustiumSsh.git.publish",
+          "when": "scmProvider == rustiumGit",
+          "group": "2_branch@3"
+        },
+        {
+          "command": "rustiumSsh.git.commitAll",
+          "when": "scmProvider == rustiumGit",
+          "group": "3_commit@1"
+        },
+        {
+          "command": "rustiumSsh.git.commitAmend",
+          "when": "scmProvider == rustiumGit",
+          "group": "3_commit@2"
+        },
+        {
+          "command": "rustiumSsh.git.stageAll",
+          "when": "scmProvider == rustiumGit",
+          "group": "4_stage@1"
+        },
+        {
+          "command": "rustiumSsh.git.unstageAll",
+          "when": "scmProvider == rustiumGit",
+          "group": "4_stage@2"
+        },
+        {
+          "command": "rustiumSsh.git.discardAll",
+          "when": "scmProvider == rustiumGit",
+          "group": "4_stage@3"
+        },
+        {
+          "command": "rustiumSsh.git.openTerminal",
+          "when": "scmProvider == rustiumGit",
+          "group": "5_term@1"
+        }
+      ],
+      "scm/resourceGroup/context": [
+        {
+          "command": "rustiumSsh.git.discardAll",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == workingTree",
+          "group": "inline@1"
+        },
+        {
+          "command": "rustiumSsh.git.stageAll",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == workingTree",
+          "group": "inline@2"
+        },
+        {
+          "command": "rustiumSsh.git.unstageAll",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == index",
+          "group": "inline@1"
+        },
+        {
+          "command": "rustiumSsh.git.stageAll",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == merge",
+          "group": "inline@1"
+        }
+      ],
+      "scm/resourceState/context": [
+        {
+          "command": "rustiumSsh.git.openFile",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == workingTree",
+          "group": "inline@0"
+        },
+        {
+          "command": "rustiumSsh.git.discard",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == workingTree",
+          "group": "inline@1"
+        },
+        {
+          "command": "rustiumSsh.git.stage",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == workingTree",
+          "group": "inline@2"
+        },
+        {
+          "command": "rustiumSsh.git.openChange",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == workingTree",
+          "group": "navigation@1"
+        },
+        {
+          "command": "rustiumSsh.git.openFile",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == workingTree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "rustiumSsh.git.stage",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == workingTree",
+          "group": "1_modification@1"
+        },
+        {
+          "command": "rustiumSsh.git.discard",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == workingTree",
+          "group": "1_modification@2"
+        },
+        {
+          "command": "rustiumSsh.git.openFile",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == index",
+          "group": "inline@0"
+        },
+        {
+          "command": "rustiumSsh.git.unstage",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == index",
+          "group": "inline@1"
+        },
+        {
+          "command": "rustiumSsh.git.openChange",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == index",
+          "group": "navigation@1"
+        },
+        {
+          "command": "rustiumSsh.git.openFile",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == index",
+          "group": "navigation@2"
+        },
+        {
+          "command": "rustiumSsh.git.unstage",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == index",
+          "group": "1_modification@1"
+        },
+        {
+          "command": "rustiumSsh.git.openFile",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == merge",
+          "group": "inline@0"
+        },
+        {
+          "command": "rustiumSsh.git.stage",
+          "when": "scmProvider == rustiumGit && scmResourceGroup == merge",
+          "group": "inline@1"
         }
       ]
     },
@@ -334,6 +736,39 @@
           "default": 15,
           "description": "Connection timeout in seconds."
         },
+        "rustiumSsh.mountMode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "mount",
+            "virtual"
+          ],
+          "default": "auto",
+          "enumDescriptions": [
+            "Mount with sshfs when it is installed, otherwise use the virtual file system.",
+            "Always mount with sshfs (needed by editors that only open local folders, e.g. VSRustium).",
+            "Always use the sshfs:// virtual file system (VS Code / VSCodium only)."
+          ],
+          "description": "How remote folders are opened."
+        },
+        "rustiumSsh.sshfsPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the sshfs binary. Empty = look in /usr/local/bin, /opt/homebrew/bin and $PATH."
+        },
+        "rustiumSsh.sshfsOptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra sshfs -o options (e.g. \"cache=yes\", \"IdentityFile=~/.ssh/id_ed25519\")."
+        },
+        "rustiumSsh.mountRoot": {
+          "type": "string",
+          "default": "~/.rustium-ssh/mnt",
+          "description": "Where remote folders are mounted locally."
+        },
         "rustiumSsh.cacheTtl": {
           "type": "number",
           "default": 10,
@@ -352,6 +787,21 @@
           },
           "default": [],
           "description": "Extra arguments passed to every ssh invocation (e.g. [\"-o\", \"Compression=yes\"])."
+        },
+        "rustiumSsh.git.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a Git (SSH) source control for remote folders: git runs on the host over ssh, not through the mount."
+        },
+        "rustiumSsh.git.hideMountsFromBuiltinGit": {
+          "type": "boolean",
+          "default": true,
+          "description": "Add mounted folders to git.ignoredRepositories, so the built-in Git does not run git through the (slow) mount."
+        },
+        "rustiumSsh.git.smartCommit": {
+          "type": "boolean",
+          "default": false,
+          "description": "Commit all changes when there are no staged changes (like git.enableSmartCommit)."
         }
       }
     },
@@ -363,7 +813,33 @@
           "icon": "remote-explorer"
         }
       ]
-    }
+    },
+    "languages": [
+      {
+        "id": "ssh_config",
+        "aliases": [
+          "SSH Config",
+          "ssh_config"
+        ],
+        "filenamePatterns": [
+          "**/.ssh/config",
+          "**/.ssh/config.d/*",
+          "/etc/ssh/ssh_config",
+          "/etc/ssh/ssh_config.d/*"
+        ],
+        "filenames": [
+          "ssh.config"
+        ],
+        "configuration": "./syntaxes/language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "ssh_config",
+        "scopeName": "source.ssh-config",
+        "path": "./syntaxes/ssh_config.tmLanguage.json"
+      }
+    ]
   },
   "repository": {
     "type": "git",
