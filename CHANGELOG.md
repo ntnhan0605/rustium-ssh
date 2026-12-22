@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.2
+- Icon: centered, with a transparent background (no more white edge on dark themes), and sharper at 256 px.
+
 ## 0.4.1
 - sshfs mounts: longer attribute/dir caches (stat 30 s, dir/link 60 s, 100k entries) and SSH compression. Override with `rustiumSsh.sshfsOptions`.
 
