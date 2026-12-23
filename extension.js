@@ -4,6 +4,7 @@ const os = require('os');
 const path = require('path');
 const ssh = require('./ssh');
 const mnt = require('./mount');
+const syncer = require('./sync');
 const gitSsh = require('./git');
 
 const SCHEME = 'sshfs';
@@ -27,14 +28,31 @@ function opts() {
 		sshfsPath: c.get('sshfsPath') || '',
 		sshfsOptions: c.get('sshfsOptions') || [],
 		mountRoot: c.get('mountRoot') || '',
+		mutagenPath: c.get('mutagenPath') || '',
+		syncRoot: c.get('syncRoot') || '',
+		syncMode: c.get('syncMode') || 'two-way-safe',
+		syncIgnore: c.get('syncIgnore') || [],
+		syncNodeModules: c.get('syncNodeModules') === true,
+		syncDependencyDirs: c.get('syncDependencyDirs'),
 	};
 }
 
-/** Open folders as local sshfs mounts (file://) instead of the sshfs:// virtual file system? */
-function useMount(o = opts()) {
-	if (o.mountMode === 'virtual') { return false; }
-	if (o.mountMode === 'mount') { return true; }
-	return !!mnt.findSshfs(o); // auto
+/**
+ * How remote folders are opened: 'sync' (local copy kept in sync by Mutagen), 'mount' (sshfs)
+ * or 'virtual' (sshfs:// file system). auto = sync > mount > virtual, by what is installed.
+ */
+function folderMode(o = opts()) {
+	if (o.mountMode === 'virtual' || o.mountMode === 'mount' || o.mountMode === 'sync') { return o.mountMode; }
+	if (syncer.findMutagen(o)) { return 'sync'; }
+	return mnt.findSshfs(o) ? 'mount' : 'virtual';
+}
+
+/** Local folders a saved remote folder can live in: its sshfs mount point and its sync copy. */
+function localPoints(o, authority, p) {
+	return [
+		{ kind: 'mount', mp: mnt.mountPoint(o, authority, p) },
+		{ kind: 'sync', mp: syncer.syncPoint(o, authority, p) },
+	];
 }
 
 function remoteUri(authority, p) {
@@ -440,8 +458,9 @@ class Folders {
 		const o = opts();
 		let best;
 		for (const e of this.entries()) {
-			const mp = mnt.mountPoint(o, e.authority, e.folder.path);
-			if (mnt.isInside(fp, mp) && (!best || mp.length > best.mp.length)) { best = { ...e, mp }; }
+			for (const { kind, mp } of localPoints(o, e.authority, e.folder.path)) {
+				if (mnt.isInside(fp, mp) && (!best || mp.length > best.mp.length)) { best = { ...e, mp, kind }; }
+			}
 		}
 		return best;
 	}
@@ -471,7 +490,8 @@ function toRemote(uri) {
 	if (uri.scheme === SCHEME) { return { authority: uri.authority, path: uri.path }; }
 	if (uri.scheme !== 'file') { return undefined; }
 	const fp = uri.fsPath || uri.path;
-	if (!mnt.isInside(fp, mnt.mountRoot(opts()))) { return undefined; }
+	const o = opts();
+	if (!mnt.isInside(fp, mnt.mountRoot(o)) && !mnt.isInside(fp, syncer.syncRoot(o))) { return undefined; }
 	const hit = folders.byLocalPath(fp);
 	if (!hit) { return undefined; }
 	const rel = path.relative(hit.mp, fp).split(path.sep).join('/');
@@ -933,7 +953,9 @@ async function connectFlow(arg, action) {
  */
 async function folderUri(authority, p, f) {
 	const o = opts();
-	if (!useMount(o)) { return remoteUri(authority, p); }
+	const mode = folderMode(o);
+	if (mode === 'virtual') { return remoteUri(authority, p); }
+	if (mode === 'sync') { return syncUri(authority, p, f); }
 	try {
 		const mp = await vscode.window.withProgress(
 			{ location: vscode.ProgressLocation.Notification, title: `SSH: mounting ${f ? f.name + ' · ' : ''}${authority}:${p}...` },
@@ -959,6 +981,158 @@ async function folderUri(authority, p, f) {
 	}
 }
 
+// Settings that stop typing from waiting on the network in an sshfs-mounted folder: no
+// format + save round trip every second, no node_modules scans for auto-import suggestions.
+const MOUNT_TUNING = {
+	'files.autoSave': 'onFocusChange',
+	'editor.formatOnSave': false,
+	'editor.formatOnPaste': false,
+	'typescript.preferences.includePackageJsonAutoImports': 'off',
+	'javascript.preferences.includePackageJsonAutoImports': 'off',
+	'typescript.disableAutomaticTypeAcquisition': true,
+	'search.followSymlinks': false,
+};
+
+/**
+ * Writes MOUNT_TUNING into the mounted folder's workspace settings (keys the folder already sets
+ * are left alone) and keeps .vscode/settings.json out of git on the host if it is not tracked.
+ */
+async function tuneMountedFolder(wf, hit) {
+	if (!vscode.workspace.getConfiguration('rustiumSsh').get('tuneMountedFolders', true)) { return; }
+	const cfg = vscode.workspace.getConfiguration(undefined, wf.uri);
+	const single = (vscode.workspace.workspaceFolders || []).length === 1;
+	let changed = 0;
+	for (const [key, value] of Object.entries(MOUNT_TUNING)) {
+		const i = cfg.inspect(key);
+		if (!i || i.workspaceFolderValue !== undefined || (single && i.workspaceValue !== undefined)) { continue; }
+		try {
+			await cfg.update(key, value, single ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.WorkspaceFolder);
+			changed++;
+		} catch (e) { log.appendLine(`tune ${key}: ${e.message}`); }
+	}
+	if (!changed) { return; }
+	log.appendLine(`[${hit.authority}] tuned ${changed} setting(s) for the mounted folder ${hit.folder.path}`);
+	const p = hit.folder.path;
+	await conns.run(hit.authority, `cd ${ssh.q(p)} 2>/dev/null || exit 0
+top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+rel=$(git ls-files --full-name --error-unmatch .vscode/settings.json 2>/dev/null) && exit 0
+ex="$(git rev-parse --git-path info/exclude)"; mkdir -p "$(dirname "$ex")"
+pre=$(git rev-parse --show-prefix)
+line="/\${pre}.vscode/settings.json"
+grep -qxF "$line" "$ex" 2>/dev/null || printf '%s\n' "$line" >> "$ex"`).catch(e => log.appendLine(`git exclude: ${e.message}`));
+}
+
+/** Local copy of a remote folder, created or resumed with Mutagen. */
+async function syncUri(authority, p, f, quiet) {
+	const o = opts();
+	const label = `${f ? f.name + ' · ' : ''}${authority}:${p}`;
+	const work = progress => syncer.ensure(o, (a, script) => conns.run(a, script), authority, p,
+		step => progress && progress.report({ message: step }));
+	try {
+		const lp = quiet ? await work()
+			: await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `SSH: syncing ${label}` }, work);
+		log.appendLine(`[${authority}] syncing ${p} <-> ${lp}`);
+		syncStatusRef && syncStatusRef.poke();
+		return vscode.Uri.file(lp);
+	} catch (err) {
+		log.appendLine(`[${authority}] sync ${p} failed (${err.kind}): ${err.message}`);
+		if (err.kind === 'AUTH') {
+			if (await authenticate(authority)) { return syncUri(authority, p, f, quiet); }
+			return undefined;
+		}
+		const c = await vscode.window.showErrorMessage(`SSH: cannot sync ${label}: ${firstLine(err.message)}`, 'Use sshfs Mount', 'Show Log');
+		if (c === 'Use sshfs Mount') {
+			await vscode.workspace.getConfiguration('rustiumSsh').update('mountMode', 'mount', vscode.ConfigurationTarget.Global);
+			return folderUri(authority, p, f);
+		}
+		if (c === 'Show Log') { log.show(); }
+		return undefined;
+	}
+}
+
+/** Status bar item for Mutagen sessions of the open synced folders. */
+class SyncStatus {
+	constructor() {
+		this.item = vscode.window.createStatusBarItem('rustiumSsh.sync', vscode.StatusBarAlignment.Left, 9999);
+		this.item.name = 'SSH Sync';
+		this.item.command = 'rustiumSsh.syncStatus';
+		this.timer = undefined;
+		this.last = [];
+	}
+	synced() {
+		return remoteWorkspaceFolders().map(wf => {
+			if (wf.uri.scheme !== 'file') { return undefined; }
+			const hit = folders.byLocalPath(wf.uri.fsPath);
+			return hit && hit.kind === 'sync' && hit.mp === wf.uri.fsPath ? hit : undefined;
+		}).filter(Boolean);
+	}
+	poke() {
+		clearTimeout(this.timer);
+		this.timer = setTimeout(() => this.update(), 300);
+	}
+	async update() {
+		clearTimeout(this.timer);
+		const list = this.synced();
+		if (!list.length) { this.item.hide(); return; }
+		const o = opts();
+		let all = [];
+		try {
+			for (const h of list) { all = all.concat((await syncer.sessions(o, h.authority, h.folder.path)).map(s => ({ ...s, folder: h }))); }
+		} catch (e) {
+			all = [{ status: 'error', lastError: e.message, conflicts: 0, problems: 0 }];
+		}
+		this.last = all;
+		const conflicts = all.reduce((n, s) => n + s.conflicts, 0);
+		const errors = all.filter(s => s.lastError || !s.alphaConnected || !s.betaConnected || s.paused);
+		const busy = all.some(s => !/^watching|^waiting/i.test(s.status || ''));
+		if (!all.length) {
+			this.item.text = '$(sync-ignored) not syncing';
+			this.item.tooltip = 'No Mutagen session for this folder. Reopen it from the SSH view.';
+			this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+		} else if (conflicts || errors.length) {
+			this.item.text = conflicts ? `$(warning) ${conflicts} sync conflict${conflicts > 1 ? 's' : ''}` : '$(warning) sync problem';
+			this.item.tooltip = errors.map(s => `${s.name || ''}: ${s.paused ? 'paused' : s.lastError || s.status}`).join('\n') || 'Click for details';
+			this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+		} else {
+			this.item.text = busy ? '$(sync~spin) syncing' : '$(check-all) synced';
+			this.item.tooltip = all.map(s => `${s.mode}: ${s.status}`).join('\n');
+			this.item.backgroundColor = undefined;
+		}
+		this.item.show();
+		this.timer = setTimeout(() => this.update(), busy ? 1000 : 5000);
+	}
+	dispose() { clearTimeout(this.timer); this.item.dispose(); }
+}
+
+let syncStatusRef;
+
+/** After a save in a synced folder: push it now, then let Git (SSH) look at the host. */
+async function flushAfterSave(doc) {
+	if (doc.uri.scheme !== 'file') { return; }
+	const hit = folders.byLocalPath(doc.uri.fsPath);
+	if (!hit || hit.kind !== 'sync') { return; }
+	try {
+		await syncer.flush(opts(), hit.authority, hit.folder.path, `rsm-${syncer.folderHash(hit.authority, hit.folder.path)}`, 60000);
+		vscode.commands.executeCommand('rustiumSsh.git.refresh');
+	} catch (e) {
+		log.appendLine(`[${hit.authority}] flush after save failed: ${e.message}`);
+	}
+	syncStatusRef && syncStatusRef.poke();
+}
+
+async function cmdSyncStatus() {
+	const o = opts();
+	log.show(true);
+	log.appendLine('---- sync sessions ----');
+	try {
+		log.appendLine(await syncer.run(o, ['sync', 'list', '--label-selector', 'rustium=1', '--long']));
+	} catch (e) { log.appendLine(e.message); }
+	const conflicted = (syncStatusRef ? syncStatusRef.last : []).filter(s => s.conflicts);
+	if (conflicted.length) {
+		vscode.window.showWarningMessage('SSH: sync conflicts are listed in the log. Edit or delete the file on one side to resolve them.');
+	}
+}
+
 /**
  * The built-in Git would run git through the mount (one network round trip per file); add the
  * mount point, and the repo top level if it is inside it, to git.ignoredRepositories.
@@ -979,6 +1153,10 @@ async function unmountHost(authority, p) {
 	const busy = [];
 	for (const e of folders.entries()) {
 		if (e.authority !== authority || (p && e.folder.path !== p)) { continue; }
+		if (e.authority === authority && syncer.findMutagen(o)) {
+			// Keep the session (and the local copy) so the next connect resumes quickly.
+			await syncer.pause(o, e.authority, e.folder.path).catch(() => undefined);
+		}
 		const mp = mnt.mountPoint(o, e.authority, e.folder.path);
 		if (!(await mnt.isMounted(mp))) { continue; }
 		if (await mnt.unmount(o, mp)) { log.appendLine(`[${authority}] unmounted ${mp}`); } else { busy.push(mp); }
@@ -1028,9 +1206,14 @@ async function cmdChangeColor(arg) {
 
 async function cmdRemoveFolder(arg) {
 	if (!arg || arg.kind !== 'folder') { return; }
-	const mp = mnt.mountPoint(opts(), arg.host, arg.path);
-	const open = (vscode.workspace.workspaceFolders || []).some(w => w.uri.scheme === 'file' && w.uri.fsPath === mp);
-	if (!open) { await unmountHost(arg.host, arg.path); }
+	const o = opts();
+	const mp = mnt.mountPoint(o, arg.host, arg.path);
+	const sp = syncer.syncPoint(o, arg.host, arg.path);
+	const open = (vscode.workspace.workspaceFolders || []).some(w => w.uri.scheme === 'file' && (w.uri.fsPath === mp || w.uri.fsPath === sp));
+	if (!open) {
+		await unmountHost(arg.host, arg.path);
+		if (syncer.findMutagen(o)) { await syncer.terminate(o, arg.host, arg.path).catch(() => undefined); } // local copy is kept
+	}
 	await folders.remove(arg.host, arg.path);
 }
 
@@ -1193,6 +1376,7 @@ function activate(context) {
 	const decorations = new EnvDecorations();
 	const status = new EnvStatus();
 	const indicator = indicatorRef = new RemoteIndicator();
+	const syncStatus = syncStatusRef = new SyncStatus();
 
 	const reg = (id, fn) => vscode.commands.registerCommand(id, fn);
 	context.subscriptions.push(
@@ -1231,6 +1415,14 @@ function activate(context) {
 			if (a) { authenticate(a); }
 		}),
 		reg('rustiumSsh.disconnect', cmdDisconnect),
+		syncStatus,
+		reg('rustiumSsh.syncStatus', cmdSyncStatus),
+		vscode.workspace.onDidSaveTextDocument(flushAfterSave),
+		vscode.workspace.onDidChangeConfiguration(e => {
+			if (!['syncDependencyDirs', 'syncIgnore', 'syncNodeModules', 'syncMode'].some(k => e.affectsConfiguration('rustiumSsh.' + k))) { return; }
+			// Re-apply to the open synced folders (sessions whose ignores changed are recreated).
+			for (const h of syncStatus.synced()) { syncUri(h.authority, h.folder.path, h.folder, true); }
+		}),
 		reg('rustiumSsh.search', cmdSearch),
 		reg('rustiumSsh.refreshHosts', () => hosts.refresh()),
 		reg('rustiumSsh.refresh', () => {
@@ -1253,6 +1445,7 @@ function activate(context) {
 		vscode.commands.executeCommand('setContext', 'rustiumSsh.hasRemote', wfs.length > 0);
 		status.render();
 		indicator.render();
+		syncStatus.poke();
 		let remounted = false;
 		for (const wf of wfs) {
 			if (wf.uri.scheme === SCHEME) {
@@ -1263,6 +1456,12 @@ function activate(context) {
 			}
 			const hit = folders.byLocalPath(wf.uri.fsPath);
 			if (!hit || hit.mp !== wf.uri.fsPath) { continue; }
+			if (hit.kind === 'sync') {
+				// Resume or recreate the Mutagen sessions; the local copy is usable meanwhile.
+				ensureConnected(hit.authority).then(home => home !== undefined && syncUri(hit.authority, hit.folder.path, hit.folder, true));
+				continue;
+			}
+			tuneMountedFolder(wf, hit);
 			if (await hideMountFromBuiltinGit(hit.authority, hit.folder.path, hit.mp)) {
 				vscode.window.showInformationMessage(`SSH: ${hit.folder.name} now uses Git (SSH). Reload the window so the built-in Git lets go of it.`, 'Reload Window')
 					.then(c => { if (c) { vscode.commands.executeCommand('workbench.action.reloadWindow'); } });
@@ -1286,4 +1485,4 @@ function deactivate() { }
 module.exports = { activate, deactivate };
 
 // Test hook (not used by the editor).
-module.exports._test = { SshFileSystem, conns, Folders, envFor, toRemote, localUriFor, terminalOptions, setFolders: f => { folders = f; }, init: () => { log = log || { appendLine() { }, show() { } }; fsProvider = fsProvider || new SshFileSystem(); return fsProvider; } };
+module.exports._test = { SshFileSystem, conns, Folders, folderMode, localPoints, envFor, toRemote, localUriFor, terminalOptions, setFolders: f => { folders = f; }, init: () => { log = log || { appendLine() { }, show() { } }; fsProvider = fsProvider || new SshFileSystem(); return fsProvider; } };

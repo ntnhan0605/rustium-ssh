@@ -20,6 +20,16 @@ brew install --cask macos-fuse-t/cask/fuse-t macos-fuse-t/cask/fuse-t-sshfs
 FUSE-T needs no kernel extension. Mounts live under `~/.rustium-ssh/mnt/<host>/<hash>/<folder>`.
 VSRustium only opens local folders, so sshfs is required there.
 
+
+## Sync mode (recommended for slow links)
+With [Mutagen](https://mutagen.io) installed (`brew install mutagen-io/mutagen/mutagen`), remote folders open
+as a local copy under `~/.rustium-ssh/sync` that is kept in sync with the host. Editing, IntelliSense,
+formatters and linters run on local files; changes reach the host about a second after saving, and
+host-side changes (git checkout, generated files) come back in ~2 s. `.git` stays on the host (use the
+Git (SSH) view). Dependency folders (`node_modules`, `.venv`, `target`, ... see `rustiumSsh.syncDependencyDirs`)
+are never synced: run `pnpm install` / `pip install` locally to run the project here, and on the host to run it there.
+The status bar shows *synced* / *syncing* / conflicts. Set `rustiumSsh.mountMode` to `mount` to use sshfs instead.
+
 ## Remote Explorer
 - **SSH** group: ⚙ opens the SSH config, **+** is *Add New SSH Host...* (type `ssh user@host -p 2222 -A`).
 - Host / folder: → *Connect in Current Window*, ▢ *Connect in New Window*; right-click for *Add to Workspace*,

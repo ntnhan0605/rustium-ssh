@@ -2,7 +2,7 @@
   "name": "rustium-ssh",
   "displayName": "Rustium SSH",
   "description": "Remote Explorer for SSH without a remote server: remote folders are mounted locally with sshfs (FUSE-T) and open as normal folders, each a named, color-coded environment with its own terminals. Uses your system OpenSSH and ~/.ssh/config.",
-  "version": "0.4.2",
+  "version": "0.5.1",
   "publisher": "ntnhan0605",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -293,6 +293,12 @@
         "title": "Open Terminal in Repository",
         "category": "Git (SSH)",
         "icon": "$(terminal)"
+      },
+      {
+        "command": "rustiumSsh.syncStatus",
+        "title": "Show Sync Status",
+        "category": "SSH",
+        "icon": "$(sync)"
       }
     ],
     "menus": {
@@ -740,16 +746,85 @@
           "type": "string",
           "enum": [
             "auto",
+            "sync",
             "mount",
             "virtual"
           ],
           "default": "auto",
           "enumDescriptions": [
-            "Mount with sshfs when it is installed, otherwise use the virtual file system.",
+            "Sync with Mutagen when it is installed, else mount with sshfs, else the virtual file system.",
+            "Keep a local copy in sync with Mutagen: typing, IntelliSense, formatters and linters run at local speed.",
             "Always mount with sshfs (needed by editors that only open local folders, e.g. VSRustium).",
             "Always use the sshfs:// virtual file system (VS Code / VSCodium only)."
           ],
           "description": "How remote folders are opened."
+        },
+        "rustiumSsh.mutagenPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the mutagen binary. Empty = look in /opt/homebrew/bin, /usr/local/bin and $PATH."
+        },
+        "rustiumSsh.syncRoot": {
+          "type": "string",
+          "default": "~/.rustium-ssh/sync",
+          "description": "Where local copies of synced remote folders are kept."
+        },
+        "rustiumSsh.syncMode": {
+          "type": "string",
+          "enum": [
+            "two-way-safe",
+            "two-way-resolved"
+          ],
+          "default": "two-way-safe",
+          "enumDescriptions": [
+            "Changes on both sides are merged; a file changed on both sides is reported as a conflict and left alone.",
+            "Like two-way-safe, but the local copy wins conflicts."
+          ],
+          "description": "Mutagen mode for the folder's files (applies to newly created sessions)."
+        },
+        "rustiumSsh.syncIgnore": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "dist",
+            "build",
+            ".next",
+            ".turbo",
+            "coverage"
+          ],
+          "description": "Extra paths not synced (Mutagen ignore syntax), on top of rustiumSsh.syncDependencyDirs and VCS dirs (.git)."
+        },
+        "rustiumSsh.syncDependencyDirs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "node_modules",
+            "bower_components",
+            "jspm_packages",
+            ".pnpm-store",
+            ".yarn/cache",
+            ".venv",
+            "venv",
+            "__pycache__",
+            ".pytest_cache",
+            ".mypy_cache",
+            ".tox",
+            "target",
+            ".gradle",
+            "Pods",
+            ".dart_tool",
+            ".bundle"
+          ],
+          "markdownDescription": "Dependency / package folders that are **never synced** in either direction (Mutagen ignore syntax: a bare name matches at any depth). Install them on each side separately, e.g. `pnpm install` locally to run the project on this Mac and on the host to run it there. Add `vendor` if your project installs it instead of committing it."
+        },
+        "rustiumSsh.syncNodeModules": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Instead of installing locally, copy each top-level `node_modules` from the host to the local copy (one way, host wins: local installs there are reverted). Only for editing; packages with native binaries built on a Linux host will not run on macOS."
         },
         "rustiumSsh.sshfsPath": {
           "type": "string",
@@ -802,6 +877,11 @@
           "type": "boolean",
           "default": false,
           "description": "Commit all changes when there are no staged changes (like git.enableSmartCommit)."
+        },
+        "rustiumSsh.tuneMountedFolders": {
+          "type": "boolean",
+          "default": true,
+          "description": "When a folder is opened as an sshfs mount, write settings that keep typing from waiting on the network into its workspace settings: auto save on focus change, no format on save/paste, no node_modules auto-import scan, no type acquisition. Keys the folder already sets are not touched."
         }
       }
     },

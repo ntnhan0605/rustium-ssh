@@ -50,6 +50,13 @@ const state = { d: {}, get(k, def) { return this.d[k] ?? def; }, async update(k,
   await f.remember('box', '/srv/app/sub', 'sub');
   const root = mnt.mountPoint({}, 'box', '/srv/app');
   ok(eq(t.toRemote(mock.Uri.file(path.join(root, 'src', 'x.js'))), { authority: 'box', path: '/srv/app/src/x.js' }), 'local file -> remote path');
+  const sroot = require('../sync').syncPoint({}, 'box', '/srv/app');
+  ok(sroot !== root && sroot.includes(path.join('.rustium-ssh', 'sync')), 'sync copy lives apart from the mount: ' + sroot);
+  ok(eq(t.toRemote(mock.Uri.file(path.join(sroot, 'src', 'x.js'))), { authority: 'box', path: '/srv/app/src/x.js' }), 'synced local file -> remote path');
+  ok(f.byLocalPath(path.join(sroot, 'a')).kind === 'sync' && f.byLocalPath(path.join(root, 'a')).kind === 'mount', 'byLocalPath tells sync from mount');
+  mock.__config.mountMode = 'mount'; ok(t.folderMode() === 'mount', 'mountMode=mount');
+  mock.__config.mountMode = 'auto'; ok(t.folderMode() === (require('../sync').findMutagen({}) ? 'sync' : require('../mount').findSshfs({}) ? 'mount' : 'virtual'), 'auto prefers mutagen > sshfs > virtual');
+  delete mock.__config.mountMode;
   ok(t.envFor(mock.Uri.file(path.join(root, 'src'))).label === 'prod', 'local file -> environment');
   ok(t.envFor(mock.Uri.file(mnt.mountPoint({}, 'box', '/srv/app/sub'))).label === 'sub', 'nested saved folder mounted on its own');
   ok(t.toRemote(mock.Uri.file('/Users/x/project/a.js')) === undefined, 'local project stays local');

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.1
+- **Dependency folders are never synced** (either way): `node_modules`, `.venv`/`venv`, `__pycache__`,
+  `target`, `.gradle`, `Pods`, `.dart_tool`, `bower_components`, ... (`rustiumSsh.syncDependencyDirs`).
+  Install packages on each side separately; local installs (macOS binaries) stay local.
+- Copying host `node_modules` to the local copy is now opt-in (`rustiumSsh.syncNodeModules`, default off).
+- Changing the sync ignores / mode recreates the folder's session automatically (files are kept).
+
+## 0.5.0
+- **Sync mode (Mutagen)**: a remote folder is opened as a local copy kept in sync with the host
+  (two-way, `.git` and `node_modules` left out; host changes arrive in ~2 s, saves are pushed at once).
+  Each top-level `node_modules` is replicated host -> local, so TypeScript / Prettier / ESLint run locally.
+  Typing, IntelliSense and formatting no longer wait on the network. `rustiumSsh.mountMode`: `auto`
+  now prefers `sync` when mutagen is installed. Status bar shows synced / syncing / conflicts;
+  *SSH: Show Sync Status*. Disconnect pauses the sessions; *Remove from Recent List* ends them.
+  Mutagen joins the extension's ControlMaster (one login per host).
+- **Tuned mounted folders**: sshfs-mounted folders get workspace settings that stop typing from
+  waiting on the network (auto save on focus change, no format on save/paste, no node_modules
+  auto-import scan); `.vscode/settings.json` is added to the host repo's `.git/info/exclude`.
+  `rustiumSsh.tuneMountedFolders` turns it off.
+
 ## 0.4.2
 - Icon: centered, with a transparent background (no more white edge on dark themes), and sharper at 256 px.
 
