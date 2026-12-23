@@ -50,9 +50,9 @@ function findSshfs(opts) {
 	return undefined;
 }
 
-function exec(file, args, timeoutMs) {
+function exec(file, args, timeoutMs, env) {
 	return new Promise(resolve => {
-		cp.execFile(file, args, { timeout: timeoutMs || 30000 }, (err, stdout, stderr) => {
+		cp.execFile(file, args, { timeout: timeoutMs || 30000, env: env ? { ...process.env, ...env } : process.env }, (err, stdout, stderr) => {
 			resolve({ ok: !err, code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') || (err && !err.code ? err.message : '') });
 		});
 	});
@@ -123,12 +123,42 @@ function sshfsArgs(opts, authority, remotePath, mp, volname) {
 		'cache_link_timeout=60',
 		'Compression=yes',
 	];
+	// macOS stores extended attributes it cannot write to the mount in "._<name>" files next to
+	// each file, littering the host (and git status). macFUSE honours this option; FUSE-T's sshfs
+	// accepts but ignores it, see nfsServerEnv().
+	if (process.platform === 'darwin') { o.push('noappledouble'); }
 	if (volname && process.platform === 'darwin') { o.push(`volname=${String(volname).replace(/[,=]/g, '_')}`); }
 	if (opts.sshPath && opts.sshPath !== 'ssh') { o.push(`ssh_command=${opts.sshPath}`); }
 	const args = [`${dest}:${remotePath}`, mp, '-o', o.join(',')];
 	for (const extra of opts.sshfsOptions || []) { args.push('-o', extra); }
 	if (port) { args.push('-p', port); }
 	return args;
+}
+
+const NFS_SERVER = '/usr/local/bin/go-nfsv4';
+
+/** Shell wrapper that starts FUSE-T's NFS server with --noappledouble. */
+function nfsWrapper(server) {
+	return `#!/bin/sh\n# Written by Rustium SSH: keeps macOS from creating ._* files on mounted folders.\nexec '${server.replace(/'/g, "'\\''")}' --noappledouble "$@"\n`;
+}
+
+/**
+ * Extra environment for sshfs on macOS. FUSE-T's sshfs (1.0.2) is linked against an old libfuse
+ * that drops `-o noappledouble`, although its NFS server supports the flag, so point it at a
+ * wrapper that adds it. Best effort: any problem means mounting without it.
+ */
+async function nfsServerEnv(server = NFS_SERVER, dir = path.join(os.homedir(), '.rustium-ssh', 'bin')) {
+	if (process.platform !== 'darwin' || process.env.FUSE_NFSSRV_PATH || !fs.existsSync(server)) { return undefined; }
+	const help = await exec(server, ['--help'], 5000);
+	if (!/--noappledouble\b/.test(help.stdout + help.stderr)) { return undefined; }
+	const file = path.join(dir, 'go-nfsv4-noappledouble');
+	try {
+		await fs.promises.mkdir(dir, { recursive: true });
+		const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+		await fs.promises.writeFile(tmp, nfsWrapper(server), { mode: 0o755 });
+		await fs.promises.rename(tmp, file);
+	} catch { return undefined; }
+	return { FUSE_NFSSRV_PATH: file };
 }
 
 function classify(stderr) {
@@ -160,8 +190,14 @@ async function doMount(opts, authority, remotePath, volname) {
 		e.kind = 'OTHER';
 		throw e;
 	}
-	const r = await exec(bin, sshfsArgs(opts, authority, remotePath, mp, volname), 60000);
-	if (!r.ok || !(await isMounted(mp))) {
+	const r = await exec(bin, sshfsArgs(opts, authority, remotePath, mp, volname), 60000, await nfsServerEnv());
+	// FUSE-T's sshfs can exit successfully shortly before the mount shows up in the mount table.
+	let mounted = await isMounted(mp);
+	for (let i = 0; r.ok && !mounted && i < 25; i++) {
+		await new Promise(res => setTimeout(res, 200));
+		mounted = await isMounted(mp);
+	}
+	if (!r.ok || !mounted) {
 		const msg = (r.stderr || r.stdout || `sshfs exited with code ${r.code}`).trim();
 		const e = new Error(msg);
 		e.kind = classify(msg);
@@ -198,4 +234,4 @@ async function removeDirs(opts, mp) {
 	}
 }
 
-module.exports = { DEFAULT_ROOT, mountRoot, mountPoint, isInside, findSshfs, parseMountTable, isMounted, withTimeout, sshfsArgs, mount, unmount };
+module.exports = { DEFAULT_ROOT, mountRoot, mountPoint, isInside, findSshfs, parseMountTable, isMounted, withTimeout, sshfsArgs, nfsServerEnv, mount, unmount };

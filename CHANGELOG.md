@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2
+- sshfs mounts on macOS no longer create `._*` (AppleDouble) files next to new files and folders
+  (`noappledouble`; with FUSE-T its NFS server is started through a small wrapper in `~/.rustium-ssh/bin`,
+  because FUSE-T's sshfs ignores the option). Extended attributes can no longer be written there, so `cp` of
+  a file that has some copies the content but reports an error (`cp -X` avoids it). Unmount and mount an already open folder again to apply it.
+- Mounting no longer fails with "sshfs exited with code 0" when the mount appears a moment after sshfs exits.
+
 ## 0.5.1
 - **Dependency folders are never synced** (either way): `node_modules`, `.venv`/`venv`, `__pycache__`,
   `target`, `.gradle`, `Pods`, `.dart_tool`, `bower_components`, ... (`rustiumSsh.syncDependencyDirs`).

@@ -38,6 +38,13 @@ ok(args[0] === 'u@h:/srv' && args[1] === '/mnt/x' && args.includes('-p') && args
 ok(/BatchMode=yes/.test(args[3]) && /ControlPath=.*rsm-%C/.test(args[3]) && /ConnectTimeout=9/.test(args[3]) && args.includes('cache=yes'), 'sshfs reuses ControlMaster + extra options');
 ok(/cache_dir_timeout=60/.test(args[3]) && /cache_stat_timeout=30/.test(args[3]) && /Compression=yes/.test(args[3]), 'sshfs cache + compression defaults');
 ok(args.indexOf('cache=yes') > 3, 'user sshfsOptions come after the defaults (so they override)');
+const argsOn = platform => {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { ...real, value: platform });
+  try { return mnt.sshfsArgs({}, 'h', '/srv', '/mnt/x', 'prod')[3].split(','); } finally { Object.defineProperty(process, 'platform', real); }
+};
+ok(argsOn('darwin').includes('noappledouble'), 'macOS: noappledouble passed to sshfs');
+ok(!argsOn('linux').includes('noappledouble'), 'Linux: noappledouble (unknown to its FUSE) is not passed');
 const table = 'map auto_home on /System/Volumes/Data/home (autofs, automounted)\nfuse-t:/box on /Users/x/.rustium-ssh/mnt/box/ab12/my app (nfs, nodev, nosuid, mounted by x)\n/dev/sda1 on /data type ext4 (rw)\n';
 const set = mnt.parseMountTable(table);
 ok(set.has('/Users/x/.rustium-ssh/mnt/box/ab12/my app') && set.has('/data'), 'mount table (macOS + Linux, spaces in path)');
@@ -45,6 +52,20 @@ ok(set.has('/Users/x/.rustium-ssh/mnt/box/ab12/my app') && set.has('/data'), 'mo
 // --- mounted path -> remote environment
 const state = { d: {}, get(k, def) { return this.d[k] ?? def; }, async update(k, v) { this.d[k] = JSON.parse(JSON.stringify(v)); } };
 (async () => {
+  if (process.platform === 'darwin') {
+    // Fake NFS servers: one that knows --noappledouble, one that does not.
+    const saved = process.env.FUSE_NFSSRV_PATH; delete process.env.FUSE_NFSSRV_PATH;
+    const fake = (name, help) => { const p = path.join(tmp, name); fs.writeFileSync(p, `#!/bin/sh\n[ "$1" = --help ] && { echo "${help}" >&2; exit 2; }\nprintf '%s|' "$@"\n`, { mode: 0o755 }); return p; };
+    const bin = path.join(tmp, 'bin');
+    const env = await mnt.nfsServerEnv(fake("new it's", '--noappledouble  prevent'), bin);
+    const out = env && require('child_process').execFileSync(env.FUSE_NFSSRV_PATH, ['--volname', 'my app', '/mnt/x'], { encoding: 'utf8' });
+    ok(out === '--noappledouble|--volname|my app|/mnt/x|', 'FUSE-T server wrapper adds --noappledouble and keeps the arguments');
+    ok(await mnt.nfsServerEnv(fake('old', '--volname'), bin) === undefined, 'FUSE-T server without the flag: no wrapper');
+    ok(await mnt.nfsServerEnv(path.join(tmp, 'missing'), bin) === undefined, 'no FUSE-T server: no wrapper');
+    process.env.FUSE_NFSSRV_PATH = '/custom';
+    ok(await mnt.nfsServerEnv(fake('new', '--noappledouble'), bin) === undefined, 'own FUSE_NFSSRV_PATH is respected');
+    if (saved === undefined) { delete process.env.FUSE_NFSSRV_PATH; } else { process.env.FUSE_NFSSRV_PATH = saved; }
+  }
   const f = new t.Folders(state); t.setFolders(f);
   await f.remember('box', '/srv/app', 'prod');
   await f.remember('box', '/srv/app/sub', 'sub');

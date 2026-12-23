@@ -2,7 +2,7 @@
   "name": "rustium-ssh",
   "displayName": "Rustium SSH",
   "description": "Remote Explorer for SSH without a remote server: remote folders are mounted locally with sshfs (FUSE-T) and open as normal folders, each a named, color-coded environment with its own terminals. Uses your system OpenSSH and ~/.ssh/config.",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "publisher": "ntnhan0605",
   "license": "MIT",
   "icon": "media/icon.png",
