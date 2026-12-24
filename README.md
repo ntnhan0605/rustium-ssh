@@ -132,6 +132,7 @@ session becomes the shared connection for file access and stays open for `rustiu
 node test/env.test.js              # environments, colors, terminal naming (no SSH needed)
 node test/mount.test.js            # mount paths, sshfs args, Add New SSH Host parsing (no SSH needed)
 node test/guide.test.js            # setup guide: steps, commands and media (no SSH needed)
+node test/restore.test.js          # reopening mounted folders, moving to the synced copy (no SSH needed)
 node test/tunnel.test.js [host]    # port parsing, status page; with a host, real tunnels (needs python3 there)
 node test/git.test.js [host]       # git status parsing; with a host, real git in a temp repo there
 node test/fs.test.js <host>        # file system against a real host (creates ~/rsm-test)

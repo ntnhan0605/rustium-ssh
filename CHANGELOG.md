@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+- Fixed: a window opened on an sshfs mount showed an empty folder (only `.vscode`) after Mutagen was installed.
+  The folder was synced to its new location, but the window stayed on the old one. It now switches by itself.
+- Fixed: `.vscode/settings.json` was written into a mount point before the remote folder was mounted.
+
 ## 0.7.0
 - **Tunnels**: *SSH: Forward Port...* makes a port of an SSH host available at `localhost` on this machine, so an
   app running there can be tested here. Lists the ports the host listens on; also takes `8080:3000` and `db:5432`.

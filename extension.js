@@ -1,5 +1,6 @@
 'use strict';
 const vscode = require('vscode');
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const ssh = require('./ssh');
@@ -1057,6 +1058,57 @@ async function syncUri(authority, p, f, quiet) {
 	}
 }
 
+/**
+ * Brings back a workspace folder that lives in an sshfs mount point. Returns 'remounted', the uri
+ * the folder moved to (it is synced now, so the mount point is an empty local directory), or
+ * undefined if there is nothing to do. Nothing may be written there before it is mounted.
+ */
+async function restoreMount(wf, hit) {
+	const { authority, folder, mp } = hit;
+	let mounted = await mnt.isMounted(mp);
+	const was = mounted;
+	if (!mounted) {
+		log.appendLine(`[${authority}] ${mp} is not mounted, reopening`);
+		if ((await ensureConnected(authority)) === undefined) { return undefined; }
+		const uri = await folderUri(authority, folder.path, folder);
+		if (!uri || uri.scheme !== 'file') { return undefined; }
+		if (uri.fsPath !== mp) { return uri; }
+		mounted = await mnt.isMounted(mp);
+	}
+	if (!mounted) { return undefined; }
+	tuneMountedFolder(wf, hit);
+	if (await hideMountFromBuiltinGit(authority, folder.path, mp)) {
+		vscode.window.showInformationMessage(`SSH: ${folder.name} now uses Git (SSH). Reload the window so the built-in Git lets go of it.`, 'Reload Window')
+			.then(c => { if (c) { vscode.commands.executeCommand('workbench.action.reloadWindow'); } });
+	}
+	return was ? undefined : 'remounted';
+}
+
+/** Points the window at the new location of moved folders (Map: old uri string -> new uri). */
+async function moveFolders(moved) {
+	if (!moved.size) { return; }
+	// Files created in the unmounted directory never reached the host: do not hide them silently.
+	const stray = [];
+	for (const from of moved.keys()) {
+		const dir = (vscode.workspace.workspaceFolders || []).find(w => w.uri.toString() === from);
+		const names = dir ? await mnt.withTimeout(fs.promises.readdir(dir.uri.fsPath).catch(() => []), 3000, []) : [];
+		if (names.some(n => n !== '.vscode' && n !== '.DS_Store' && !n.startsWith('._'))) { stray.push(dir.uri.fsPath); }
+	}
+	if (stray.length) {
+		log.appendLine(`files that exist only on this machine: ${stray.join(', ')}`);
+		const c = await vscode.window.showWarningMessage(`SSH: this folder is synced now and opens from another location. ${stray.join(', ')} has files that were never sent to the host; copy them over if you need them.`, 'Open Synced Folder');
+		if (!c) { return; }
+	}
+	const all = vscode.workspace.workspaceFolders || [];
+	if (!all.some(w => moved.has(w.uri.toString()))) { return; } // changed meanwhile
+	log.appendLine(`opening the synced copy: ${[...moved.values()].map(u => u.fsPath).join(', ')}`);
+	if (all.length === 1 && !vscode.workspace.workspaceFile) {
+		await vscode.commands.executeCommand('vscode.openFolder', moved.get(all[0].uri.toString()), { forceReuseWindow: true });
+		return;
+	}
+	vscode.workspace.updateWorkspaceFolders(0, all.length, ...all.map(w => ({ uri: moved.get(w.uri.toString()) || w.uri, name: w.name })));
+}
+
 /** Status bar item for Mutagen sessions of the open synced folders. */
 class SyncStatus {
 	constructor() {
@@ -1455,6 +1507,7 @@ function activate(context) {
 		indicator.render();
 		syncStatus.poke();
 		let remounted = false;
+		const moved = new Map(); // folder uri -> where it lives now
 		for (const wf of wfs) {
 			if (wf.uri.scheme === SCHEME) {
 				if (!folders.get(wf.uri.authority, wf.uri.path)) {
@@ -1469,16 +1522,10 @@ function activate(context) {
 				ensureConnected(hit.authority).then(home => home !== undefined && syncUri(hit.authority, hit.folder.path, hit.folder, true));
 				continue;
 			}
-			tuneMountedFolder(wf, hit);
-			if (await hideMountFromBuiltinGit(hit.authority, hit.folder.path, hit.mp)) {
-				vscode.window.showInformationMessage(`SSH: ${hit.folder.name} now uses Git (SSH). Reload the window so the built-in Git lets go of it.`, 'Reload Window')
-					.then(c => { if (c) { vscode.commands.executeCommand('workbench.action.reloadWindow'); } });
-			}
-			if (await mnt.isMounted(hit.mp)) { continue; }
-			log.appendLine(`[${hit.authority}] ${hit.mp} is not mounted, remounting`);
-			if ((await ensureConnected(hit.authority)) === undefined) { continue; }
-			if (await folderUri(hit.authority, hit.folder.path, hit.folder)) { remounted = true; }
+			const uri = await restoreMount(wf, hit);
+			if (uri === 'remounted') { remounted = true; } else if (uri) { moved.set(wf.uri.toString(), uri); }
 		}
+		await moveFolders(moved);
 		if (remounted) { vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer'); }
 	};
 	context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(syncWorkspace));
@@ -1506,4 +1553,4 @@ function deactivate() { return tunnels && tunnels.stopAll(); }
 module.exports = { activate, deactivate };
 
 // Test hook (not used by the editor).
-module.exports._test = { SshFileSystem, conns, Folders, folderMode, localPoints, envFor, toRemote, localUriFor, terminalOptions, setFolders: f => { folders = f; }, init: () => { log = log || { appendLine() { }, show() { } }; fsProvider = fsProvider || new SshFileSystem(); return fsProvider; } };
+module.exports._test = { restoreMount, moveFolders, SshFileSystem, conns, Folders, folderMode, localPoints, envFor, toRemote, localUriFor, terminalOptions, setFolders: f => { folders = f; }, init: () => { log = log || { appendLine() { }, show() { } }; fsProvider = fsProvider || new SshFileSystem(); return fsProvider; } };
