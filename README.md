@@ -76,6 +76,27 @@ When a window holds several SSH folders, *SSH: Open SSH Terminal* asks which env
 Tip: to show the environment in the remote prompt, add this to the remote `~/.bashrc`:
 `[ -n "$RUSTIUM_ENV" ] && PS1="[$RUSTIUM_ENV] $PS1"`.
 
+## Tunnels: run on the host, test here
+Start the app on the host (for example `npm run dev` in an SSH terminal), then run **SSH: Forward Port...** and pick its
+port. It opens at `http://localhost:<port>` on this machine. If that port is taken here, the next free one is used.
+
+| Type | To reach |
+|---|---|
+| `3000` | port 3000 of the host |
+| `8080:3000` | the same, at `localhost:8080` here |
+| `db:5432` | port 5432 of `db`, a machine the host can reach |
+
+Tunnels listen on 127.0.0.1 only. They close with the window or when the host is disconnected, and stay listed in the
+**Tunnels** view so you can start them again.
+
+## Status
+**SSH: Show Status** (the pulse icon in the SSH view) shows each host's connection and latency, the tunnels, the mounted and
+synced folders, and the tools installed here. It only contacts hosts that are already connected.
+
+## Jump hosts
+Set `ProxyJump` in `~/.ssh/config`, or type `ssh -J user@bastion user@host` in *Add New SSH Host...*. Terminals, mounts,
+sync, Git and tunnels all go through it. Do not put `-J` in `rustiumSsh.extraArgs`: sshfs and Mutagen do not get those.
+
 ## Password / passphrase / 2FA
 File operations run non-interactively (`BatchMode=yes`). If the host needs a password, use
 **SSH: Log In** (or the *Log In* button on the prompt). A terminal opens and you log in once. That
@@ -111,6 +132,7 @@ session becomes the shared connection for file access and stays open for `rustiu
 node test/env.test.js              # environments, colors, terminal naming (no SSH needed)
 node test/mount.test.js            # mount paths, sshfs args, Add New SSH Host parsing (no SSH needed)
 node test/guide.test.js            # setup guide: steps, commands and media (no SSH needed)
+node test/tunnel.test.js [host]    # port parsing, status page; with a host, real tunnels (needs python3 there)
 node test/git.test.js [host]       # git status parsing; with a host, real git in a temp repo there
 node test/fs.test.js <host>        # file system against a real host (creates ~/rsm-test)
 npx @vscode/vsce package           # builds rustium-ssh-<version>.vsix

@@ -2,7 +2,7 @@
   "name": "rustium-ssh",
   "displayName": "Rustium SSH",
   "description": "Remote Explorer for SSH without a remote server: remote folders are mounted locally with sshfs (FUSE-T) and open as normal folders, each a named, color-coded environment with its own terminals. Uses your system OpenSSH and ~/.ssh/config.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "ntnhan0605",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -48,6 +48,10 @@
         {
           "id": "rustiumSsh.hosts",
           "name": "Remotes (SSH)"
+        },
+        {
+          "id": "rustiumSsh.tunnels",
+          "name": "Tunnels"
         }
       ]
     },
@@ -55,6 +59,10 @@
       {
         "view": "rustiumSsh.hosts",
         "contents": "No SSH hosts yet.\n[Add New SSH Host...](command:rustiumSsh.addNewHost)\n[Connect to Host...](command:rustiumSsh.connect)\n[Open Setup Guide](command:rustiumSsh.setupGuide)"
+      },
+      {
+        "view": "rustiumSsh.tunnels",
+        "contents": "Run an app on an SSH host and test it at localhost on this machine.\n[Forward Port...](command:rustiumSsh.tunnel.add)"
       }
     ],
     "commands": [
@@ -315,6 +323,48 @@
         "command": "rustiumSsh.chooseMode",
         "title": "Choose How Folders Open...",
         "category": "SSH"
+      },
+      {
+        "command": "rustiumSsh.status",
+        "title": "Show Status",
+        "category": "SSH",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "rustiumSsh.tunnel.add",
+        "title": "Forward Port...",
+        "category": "SSH",
+        "icon": "$(add)"
+      },
+      {
+        "command": "rustiumSsh.tunnel.start",
+        "title": "Start Tunnel",
+        "category": "SSH",
+        "icon": "$(play)"
+      },
+      {
+        "command": "rustiumSsh.tunnel.stop",
+        "title": "Stop Tunnel",
+        "category": "SSH",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "rustiumSsh.tunnel.open",
+        "title": "Open Tunnel in Browser",
+        "category": "SSH",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "rustiumSsh.tunnel.copy",
+        "title": "Copy Tunnel Address",
+        "category": "SSH",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "rustiumSsh.tunnel.remove",
+        "title": "Remove Tunnel",
+        "category": "SSH",
+        "icon": "$(trash)"
       }
     ],
     "menus": {
@@ -333,6 +383,16 @@
           "command": "rustiumSsh.setupGuide",
           "when": "view == rustiumSsh.hosts",
           "group": "navigation@2"
+        },
+        {
+          "command": "rustiumSsh.status",
+          "when": "view == rustiumSsh.hosts",
+          "group": "navigation@0"
+        },
+        {
+          "command": "rustiumSsh.tunnel.add",
+          "when": "view == rustiumSsh.tunnels",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
@@ -440,6 +500,51 @@
           "command": "rustiumSsh.changeColor",
           "when": "view == rustiumSsh.hosts && viewItem == folder",
           "group": "2_env@2"
+        },
+        {
+          "command": "rustiumSsh.tunnel.add",
+          "when": "view == rustiumSsh.hosts && viewItem =~ /^host/",
+          "group": "2_term@2"
+        },
+        {
+          "command": "rustiumSsh.tunnel.open",
+          "when": "view == rustiumSsh.tunnels && viewItem == 'tunnel running'",
+          "group": "inline@1"
+        },
+        {
+          "command": "rustiumSsh.tunnel.stop",
+          "when": "view == rustiumSsh.tunnels && viewItem == 'tunnel running'",
+          "group": "inline@2"
+        },
+        {
+          "command": "rustiumSsh.tunnel.start",
+          "when": "view == rustiumSsh.tunnels && viewItem == 'tunnel stopped'",
+          "group": "inline@1"
+        },
+        {
+          "command": "rustiumSsh.tunnel.open",
+          "when": "view == rustiumSsh.tunnels && viewItem == 'tunnel running'",
+          "group": "1_open@1"
+        },
+        {
+          "command": "rustiumSsh.tunnel.copy",
+          "when": "view == rustiumSsh.tunnels && viewItem =~ /^tunnel/",
+          "group": "1_open@2"
+        },
+        {
+          "command": "rustiumSsh.tunnel.start",
+          "when": "view == rustiumSsh.tunnels && viewItem == 'tunnel stopped'",
+          "group": "2_run@1"
+        },
+        {
+          "command": "rustiumSsh.tunnel.stop",
+          "when": "view == rustiumSsh.tunnels && viewItem == 'tunnel running'",
+          "group": "2_run@2"
+        },
+        {
+          "command": "rustiumSsh.tunnel.remove",
+          "when": "view == rustiumSsh.tunnels && viewItem =~ /^tunnel/",
+          "group": "3_remove@1"
         }
       ],
       "explorer/context": [

@@ -234,4 +234,4 @@ async function removeDirs(opts, mp) {
 	}
 }
 
-module.exports = { DEFAULT_ROOT, mountRoot, mountPoint, isInside, findSshfs, parseMountTable, isMounted, withTimeout, sshfsArgs, nfsServerEnv, mount, unmount };
+module.exports = { DEFAULT_ROOT, mountRoot, mountPoint, isInside, findSshfs, parseMountTable, mountedSet, isMounted, withTimeout, sshfsArgs, nfsServerEnv, mount, unmount };

@@ -7,6 +7,8 @@ const mnt = require('./mount');
 const syncer = require('./sync');
 const gitSsh = require('./git');
 const guide = require('./guide');
+const { Tunnels } = require('./tunnelView');
+const { StatusPanel } = require('./status');
 
 const SCHEME = 'sshfs';
 const MAX_PARALLEL = 4; // spawned sessions; + CHANNELS stays below sshd's default MaxSessions (10)
@@ -740,6 +742,7 @@ class RemoteIndicator {
 }
 
 let hostsView;
+let tunnels;
 let indicatorRef;
 
 async function cmdRemoteMenu() {
@@ -761,6 +764,8 @@ async function cmdRemoteMenu() {
 	}
 	items.push(
 		{ label: '', kind: vscode.QuickPickItemKind.Separator },
+		{ label: 'Forward Port...', c: 'rustiumSsh.tunnel.add' },
+		{ label: 'Show Status', c: 'rustiumSsh.status' },
 		{ label: 'Setup Guide', c: 'rustiumSsh.setupGuide' },
 		{ label: 'Show Log', c: 'rustiumSsh.showLog' },
 		{ label: 'Settings', c: 'rustiumSsh.settings' },
@@ -1236,6 +1241,7 @@ async function cmdDisconnect(arg) {
 		authority = t ? t.authority : await pickHost('Disconnect from...');
 	}
 	if (!authority) { return; }
+	if (tunnels) { await tunnels.stopAll(authority); }
 	const busy = await unmountHost(authority);
 	const r = await ssh.control(opts(), authority, 'exit');
 	conns.forget(authority);
@@ -1477,13 +1483,25 @@ function activate(context) {
 	};
 	context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(syncWorkspace));
 	guide.activate(context, { opts });
+	const run = async (authority, script) => (await conns.run(authority, script, undefined, { idempotent: true })).toString('utf8');
+	tunnels = new Tunnels(context.workspaceState, { opts, run, ensureConnected, pickHost, hostFromArg, log: m => log.appendLine(m) });
+	tunnels.register(context);
+	const statusPanel = new StatusPanel({
+		opts, run, folderMode, ensureConnected, tunnels,
+		log: m => log.appendLine(m),
+		hosts: () => hosts._hosts(),
+		isAlive: async a => (await ssh.control(opts(), a, 'check')).ok,
+		folders: () => folders.entries(),
+	});
+	context.subscriptions.push(statusPanel, reg('rustiumSsh.status', () => statusPanel.show()));
 	gitSsh.activate(context, { conns, toRemote, localUriFor, remoteWorkspaceFolders, log, openTerminal });
 	syncWorkspace().then(() => gitSsh.discover());
 	status.fromEditor(vscode.window.activeTextEditor);
 	hosts.checkConnections();
 }
 
-function deactivate() { }
+/** The shared connection outlives the window, so its forwards have to be closed here. */
+function deactivate() { return tunnels && tunnels.stopAll(); }
 
 module.exports = { activate, deactivate };
 

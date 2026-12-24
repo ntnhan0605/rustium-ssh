@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+- **Tunnels**: *SSH: Forward Port...* makes a port of an SSH host available at `localhost` on this machine, so an
+  app running there can be tested here. Lists the ports the host listens on; also takes `8080:3000` and `db:5432`.
+  The new Tunnels view starts, stops, opens and copies them. Works through jump hosts and reuses the login.
+- **Status page**: *SSH: Show Status* shows every host (connection, latency, system, disk), the tunnels, the mounted
+  and synced folders, and the tools installed on this machine. Refreshes every 5 s while visible.
+- Setup guide and README: jump hosts (`ProxyJump`).
+
 ## 0.6.0
 - **Setup guide**: a Get Started walkthrough covering tools, open mode, hosts, login, first folder and settings.
   Open it with *SSH: Open Setup Guide*, the **?** in the SSH view or the remote menu in the status bar.

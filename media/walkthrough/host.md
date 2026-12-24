@@ -16,4 +16,10 @@ Host example.com
   IdentityFile ~/.ssh/id_ed25519
 ```
 
+Behind a jump host? Add `-J`:
+
+```sh
+ssh -J ops@bastion.example.com deploy@10.0.0.5
+```
+
 Hosts already in `~/.ssh/config` show up in the **SSH** view by themselves.
