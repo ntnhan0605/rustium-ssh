@@ -14,6 +14,8 @@ It uses the system `ssh` binary with a shared `ControlMaster` connection (socket
 so keys, ssh-agent, ProxyJump and every `~/.ssh/config` option work as usual.
 
 ## Setup (macOS)
+Run **SSH: Open Setup Guide** (or click **?** in the SSH view) for a step-by-step guide inside the editor.
+
 ```sh
 brew install --cask macos-fuse-t/cask/fuse-t macos-fuse-t/cask/fuse-t-sshfs
 ```
@@ -89,7 +91,7 @@ session becomes the shared connection for file access and stays open for `rustiu
 | `rustiumSsh.cacheTtl` | `10` | seconds to cache file info / listings (0 = off) |
 | `rustiumSsh.persistentShell` | `true` | keep shells open for one round trip per file operation |
 | `rustiumSsh.extraArgs` | `[]` | extra `ssh` arguments (not used by sshfs mounts) |
-| `rustiumSsh.mountMode` | `auto` | `mount` (sshfs), `virtual` (sshfs://) or `auto` (mount if sshfs is installed) |
+| `rustiumSsh.mountMode` | `auto` | `sync` (Mutagen), `mount` (sshfs), `virtual` (sshfs://) or `auto` (the first of these that is installed) |
 | `rustiumSsh.sshfsPath` | | sshfs binary; empty = auto-detect |
 | `rustiumSsh.sshfsOptions` | `[]` | extra `sshfs -o` options |
 | `rustiumSsh.mountRoot` | `~/.rustium-ssh/mnt` | where folders are mounted |
@@ -108,6 +110,7 @@ session becomes the shared connection for file access and stays open for `rustiu
 ```sh
 node test/env.test.js              # environments, colors, terminal naming (no SSH needed)
 node test/mount.test.js            # mount paths, sshfs args, Add New SSH Host parsing (no SSH needed)
+node test/guide.test.js            # setup guide: steps, commands and media (no SSH needed)
 node test/git.test.js [host]       # git status parsing; with a host, real git in a temp repo there
 node test/fs.test.js <host>        # file system against a real host (creates ~/rsm-test)
 npx @vscode/vsce package           # builds rustium-ssh-<version>.vsix

@@ -6,6 +6,7 @@ const ssh = require('./ssh');
 const mnt = require('./mount');
 const syncer = require('./sync');
 const gitSsh = require('./git');
+const guide = require('./guide');
 
 const SCHEME = 'sshfs';
 const MAX_PARALLEL = 4; // spawned sessions; + CHANNELS stays below sshd's default MaxSessions (10)
@@ -760,6 +761,7 @@ async function cmdRemoteMenu() {
 	}
 	items.push(
 		{ label: '', kind: vscode.QuickPickItemKind.Separator },
+		{ label: 'Setup Guide', c: 'rustiumSsh.setupGuide' },
 		{ label: 'Show Log', c: 'rustiumSsh.showLog' },
 		{ label: 'Settings', c: 'rustiumSsh.settings' },
 	);
@@ -1474,6 +1476,7 @@ function activate(context) {
 		if (remounted) { vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer'); }
 	};
 	context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(syncWorkspace));
+	guide.activate(context, { opts });
 	gitSsh.activate(context, { conns, toRemote, localUriFor, remoteWorkspaceFolders, log, openTerminal });
 	syncWorkspace().then(() => gitSsh.discover());
 	status.fromEditor(vscode.window.activeTextEditor);

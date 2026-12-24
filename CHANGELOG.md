@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+- **Setup guide**: a Get Started walkthrough covering tools, open mode, hosts, login, first folder and settings.
+  Open it with *SSH: Open Setup Guide*, the **?** in the SSH view or the remote menu in the status bar.
+- New commands: *SSH: Install Tools (Mutagen / sshfs)...* and *SSH: Choose How Folders Open...*.
+
 ## 0.5.2
 - sshfs mounts on macOS no longer create `._*` (AppleDouble) files next to new files and folders
   (`noappledouble`; with FUSE-T its NFS server is started through a small wrapper in `~/.rustium-ssh/bin`,

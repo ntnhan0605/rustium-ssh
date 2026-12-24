@@ -2,7 +2,7 @@
   "name": "rustium-ssh",
   "displayName": "Rustium SSH",
   "description": "Remote Explorer for SSH without a remote server: remote folders are mounted locally with sshfs (FUSE-T) and open as normal folders, each a named, color-coded environment with its own terminals. Uses your system OpenSSH and ~/.ssh/config.",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "publisher": "ntnhan0605",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -54,7 +54,7 @@
     "viewsWelcome": [
       {
         "view": "rustiumSsh.hosts",
-        "contents": "No SSH hosts yet.\n[Add New SSH Host...](command:rustiumSsh.addNewHost)\n[Connect to Host...](command:rustiumSsh.connect)"
+        "contents": "No SSH hosts yet.\n[Add New SSH Host...](command:rustiumSsh.addNewHost)\n[Connect to Host...](command:rustiumSsh.connect)\n[Open Setup Guide](command:rustiumSsh.setupGuide)"
       }
     ],
     "commands": [
@@ -299,6 +299,22 @@
         "title": "Show Sync Status",
         "category": "SSH",
         "icon": "$(sync)"
+      },
+      {
+        "command": "rustiumSsh.setupGuide",
+        "title": "Open Setup Guide",
+        "category": "SSH",
+        "icon": "$(question)"
+      },
+      {
+        "command": "rustiumSsh.installTools",
+        "title": "Install Tools (Mutagen / sshfs)...",
+        "category": "SSH"
+      },
+      {
+        "command": "rustiumSsh.chooseMode",
+        "title": "Choose How Folders Open...",
+        "category": "SSH"
       }
     ],
     "menus": {
@@ -312,6 +328,11 @@
           "command": "rustiumSsh.refreshHosts",
           "when": "view == rustiumSsh.hosts",
           "group": "navigation@1"
+        },
+        {
+          "command": "rustiumSsh.setupGuide",
+          "when": "view == rustiumSsh.hosts",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -918,6 +939,85 @@
         "language": "ssh_config",
         "scopeName": "source.ssh-config",
         "path": "./syntaxes/ssh_config.tmLanguage.json"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "setup",
+        "title": "Set Up Rustium SSH",
+        "description": "Open remote folders over SSH, with no server on the host.",
+        "steps": [
+          {
+            "id": "tools",
+            "title": "Install Mutagen or sshfs",
+            "description": "Remote folders open through one of these tools. Either one is enough.\n[Install Tools](command:rustiumSsh.installTools)",
+            "media": {
+              "markdown": "media/walkthrough/tools.md"
+            },
+            "completionEvents": [
+              "onCommand:rustiumSsh.installTools"
+            ]
+          },
+          {
+            "id": "mode",
+            "title": "Choose how folders open",
+            "description": "Sync a local copy, or mount the remote folder. The default picks by what is installed.\n[Choose Mode](command:rustiumSsh.chooseMode)",
+            "media": {
+              "markdown": "media/walkthrough/mode.md"
+            },
+            "completionEvents": [
+              "onCommand:rustiumSsh.chooseMode"
+            ]
+          },
+          {
+            "id": "host",
+            "title": "Add an SSH host",
+            "description": "Paste your ssh command, or use the hosts already in your SSH config.\n[Add New SSH Host](command:rustiumSsh.addNewHost)\n[Open SSH Config](command:rustiumSsh.editConfig)",
+            "media": {
+              "markdown": "media/walkthrough/host.md"
+            },
+            "completionEvents": [
+              "onCommand:rustiumSsh.addNewHost",
+              "onCommand:rustiumSsh.editConfig"
+            ]
+          },
+          {
+            "id": "login",
+            "title": "Log in if the host asks for a password",
+            "description": "Skip this if you use SSH keys.\n[Log In](command:rustiumSsh.authenticate)",
+            "media": {
+              "markdown": "media/walkthrough/login.md"
+            },
+            "completionEvents": [
+              "onCommand:rustiumSsh.authenticate"
+            ]
+          },
+          {
+            "id": "open",
+            "title": "Open a remote folder",
+            "description": "Pick a host, enter a path and name the environment.\n[Connect to Host](command:rustiumSsh.connect)",
+            "media": {
+              "markdown": "media/walkthrough/open.md"
+            },
+            "completionEvents": [
+              "onCommand:rustiumSsh.connect",
+              "onCommand:rustiumSsh.addFolder",
+              "onCommand:rustiumSsh.openInCurrentWindow",
+              "onCommand:rustiumSsh.openInNewWindow"
+            ]
+          },
+          {
+            "id": "settings",
+            "title": "Adjust the settings",
+            "description": "Sync ignores, sshfs options, timeouts and Git.\n[Open Settings](command:rustiumSsh.settings)",
+            "media": {
+              "markdown": "media/walkthrough/settings.md"
+            },
+            "completionEvents": [
+              "onCommand:rustiumSsh.settings"
+            ]
+          }
+        ]
       }
     ]
   },
